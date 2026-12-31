@@ -34,9 +34,11 @@ public enum Feature {
     OP("op", "Give OP", "/op, /deop and permission plugins", "items", "item/command_block_minecart",
         Set.of("op", "deop", "lp", "luckperms", "perm", "perms", "permission", "permissions", "pex"),
         null),
-    SERVER("server", "Server Control", "/stop, /reload, /whitelist, /sudo and plugin managers", "items", "item/redstone",
+    SERVER("server", "Server Control", "/stop, /reload, /whitelist, /sudo, /mv and plugin managers", "items", "item/redstone",
         Set.of("stop", "restart", "reload", "rl", "whitelist", "save-off", "setidletimeout", "datapack", "sudo",
-            "plugman", "plugmanx", "plugin-manager", "spigot", "paper", "debug", "perf", "jfr"),
+            "plugman", "plugmanx", "plugin-manager", "spigot", "paper", "debug", "perf", "jfr", "mv", "multiverse",
+            "mvcreate", "mvc", "mvdelete", "mvconfirm", "mvclone", "mvcl", "mvimport", "mvim", "mvremove", "mvregen", "mvload", "mvunload",
+            "mvmodify", "mvm", "mvconfig", "mvconf", "mvrule", "mvgamerule", "mvsetspawn", "mvss", "mvreload", "mvr"),
         null);
 
     public final String id;
@@ -48,6 +50,8 @@ public enum Feature {
     public final Set<String> commands;
     /** Words that make a give/setblock/fill style command count as this feature. */
     public final @Nullable Pattern argument;
+    /** Whether friends decide about this in their own worlds. */
+    public final boolean friendsDecide;
 
     Feature(String id, String title, String description, String iconAtlas, String iconSprite, Set<String> commands, @Nullable String argument) {
         this.id = id;
@@ -57,6 +61,7 @@ public enum Feature {
         this.iconSprite = iconSprite;
         this.commands = commands;
         this.argument = argument == null ? null : Pattern.compile(argument);
+        this.friendsDecide = id.equals("tnt") || id.equals("mobs") || id.equals("eggs");
     }
 
     public static @Nullable Feature byId(String id) {

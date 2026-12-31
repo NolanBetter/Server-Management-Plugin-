@@ -5,11 +5,42 @@ import dev.nolanbetter.servermanagement.PlayerService.Outcome;
 import dev.nolanbetter.servermanagement.PlayerService.Person;
 import dev.nolanbetter.servermanagement.Rules;
 import dev.nolanbetter.servermanagement.Rules.Access;
+import dev.nolanbetter.servermanagement.world.Role;
 import java.util.List;
+import java.util.Locale;
+import org.bukkit.GameMode;
 
 /** Pieces that more than one page uses. */
 final class Pages {
     private Pages() {}
+
+    /** SURVIVAL becomes "Survival". */
+    static String nice(Enum<?> value) {
+        return value.name().charAt(0) + value.name().substring(1).toLowerCase(Locale.ROOT).replace('_', ' ');
+    }
+
+    /** The option after this one, starting over at the end. */
+    static <E extends Enum<E>> E next(E current) {
+        E[] all = current.getDeclaringClass().getEnumConstants();
+        return all[(current.ordinal() + 1) % all.length];
+    }
+
+    static GameMode nextGameMode(GameMode current) {
+        return switch (current) {
+            case SURVIVAL -> GameMode.CREATIVE;
+            case CREATIVE -> GameMode.ADVENTURE;
+            default -> GameMode.SURVIVAL;
+        };
+    }
+
+    /** Banning everyone makes no sense, so that one is skipped. */
+    static Role nextRole(Role current) {
+        return switch (current) {
+            case LOOK -> Role.BUILD;
+            case BUILD -> Role.EVERYTHING;
+            default -> Role.LOOK;
+        };
+    }
 
     static void logged(MenuSession session, String what) {
         session.plugin.activity().add(session.player.getName(), what, false);
@@ -55,7 +86,7 @@ final class Pages {
     static void askForPlayer(MenuSession session, String title, java.util.function.Consumer<Person> then) {
         Prompt.playerName(session, title, name -> session.plugin.players().find(name, person -> {
             if (session.isClosed()) return;
-            if (person == null) session.toast(new Outcome(false, "There is no Minecraft account called " + name + "."));
+            if (person == null) session.toast(new Outcome(false, "There is no account called " + name + "."));
             else then.accept(person);
             session.redraw();
         }));

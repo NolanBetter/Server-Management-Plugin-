@@ -27,7 +27,7 @@ final class FeaturePage implements Page {
     @Override
     public void draw(Ui ui, MenuSession session) {
         ui.panel(36, 50, 568, 276);
-        ui.button(46, 56, 50, 17, "< Back", () -> session.open(new RulesPage()));
+        ui.button(46, 56, 50, 17, "< Back", session::back);
         ui.icon(4, 104, 57, 14, feature.iconAtlas, feature.iconSprite);
         ui.heading(4, 124, 61, feature.title);
         ui.button(376, 56, 108, 17, "Add Player...", () -> Pages.askForPlayer(session, feature.title + ": add a player",

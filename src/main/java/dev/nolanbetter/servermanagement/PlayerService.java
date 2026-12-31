@@ -1,6 +1,8 @@
 package dev.nolanbetter.servermanagement;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
+import dev.nolanbetter.servermanagement.bedrock.Bedrock;
+import dev.nolanbetter.servermanagement.menu.ClientView;
 import io.papermc.paper.ban.BanListType;
 import java.net.InetAddress;
 import java.time.Duration;
@@ -42,8 +44,7 @@ public final class PlayerService {
 
     public record IpBan(String address, String reason) {}
 
-    /** Java names, plus the "." or "*" in front of Bedrock players. */
-    private static final Pattern NAME = Pattern.compile("[.*]?[A-Za-z0-9_]{1,16}");
+    private static final Pattern JAVA_NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
 
     private final ServerManagement plugin;
 
@@ -51,27 +52,30 @@ public final class PlayerService {
         this.plugin = plugin;
     }
 
-    public static String nameOf(OfflinePlayer player) {
+    /** Also works for players who were added by name and never joined. */
+    public String nameOf(OfflinePlayer player) {
         String name = player.getName();
+        if (name == null || name.isEmpty()) name = plugin.rules().rememberedName(player.getUniqueId());
         return name != null ? name : player.getUniqueId().toString().substring(0, 8);
     }
 
-    private static Person person(OfflinePlayer player) {
+    private Person person(OfflinePlayer player) {
         return new Person(player.getUniqueId(), nameOf(player));
     }
 
     // ---- lists ----
 
+    /** Real players only. Fight Bots and other fake players are left out. */
     public List<Person> online() {
-        return sorted(Bukkit.getOnlinePlayers().stream().map(PlayerService::person).toList());
+        return sorted(Bukkit.getOnlinePlayers().stream().filter(ClientView::isRealPlayer).map(this::person).toList());
     }
 
     public List<Person> whitelisted() {
-        return sorted(Bukkit.getWhitelistedPlayers().stream().map(PlayerService::person).toList());
+        return sorted(Bukkit.getWhitelistedPlayers().stream().map(this::person).toList());
     }
 
     public List<Person> ops() {
-        return sorted(Bukkit.getOperators().stream().map(PlayerService::person).toList());
+        return sorted(Bukkit.getOperators().stream().map(this::person).toList());
     }
 
     public List<Ban> bans() {
@@ -93,7 +97,7 @@ public final class PlayerService {
         return null;
     }
 
-    private static @Nullable Ban ban(BanEntry<PlayerProfile> entry) {
+    private @Nullable Ban ban(BanEntry<PlayerProfile> entry) {
         PlayerProfile profile = entry.getBanTarget();
         if (profile.getId() == null) return null;
         if (entry.getExpiration() != null && entry.getExpiration().before(new Date())) return null;
@@ -123,7 +127,12 @@ public final class PlayerService {
             then.accept(known);
             return;
         }
-        if (!NAME.matcher(name).matches()) {
+        Bedrock bedrock = plugin.bedrock();
+        if (bedrock != null && bedrock.isBedrockName(name)) {
+            bedrock.lookUp(name).thenAccept(person -> Bukkit.getScheduler().runTask(plugin, () -> then.accept(person)));
+            return;
+        }
+        if (!JAVA_NAME.matcher(name).matches()) {
             then.accept(null);
             return;
         }
@@ -137,9 +146,12 @@ public final class PlayerService {
     }
 
     /** Looks the player up by name when the server hasn't met them, so the op and whitelist files get their name too. */
-    private static OfflinePlayer offline(Person person) {
+    private OfflinePlayer offline(Person person) {
         OfflinePlayer player = Bukkit.getOfflinePlayer(person.id());
         if (player.getName() != null) return player;
+        // The files keep an empty name for players who never joined, so remember it here.
+        plugin.rules().rememberName(person.id(), person.name());
+        if (!JAVA_NAME.matcher(person.name()).matches()) return player;
         OfflinePlayer named = Bukkit.getOfflinePlayer(person.name());
         return named.getUniqueId().equals(person.id()) ? named : player;
     }

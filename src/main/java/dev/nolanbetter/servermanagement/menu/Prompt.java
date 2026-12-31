@@ -21,9 +21,13 @@ import org.jspecify.annotations.Nullable;
 final class Prompt {
     private Prompt() {}
 
+    static void text(MenuSession session, String title, String label, String current, int maxLength, Consumer<String> then) {
+        ask(session, title, null, "Done", List.of(field("text", label, current, maxLength)), values -> then.accept(values.apply("text").strip()));
+    }
+
     static void playerName(MenuSession session, String title, Consumer<String> then) {
         ask(session, title, null, "Done",
-            List.of(field("name", "Player name", "", 17)),
+            List.of(field("name", "Player name", "", 40)),
             values -> {
                 String name = values.apply("name").strip();
                 if (!name.isEmpty()) then.accept(name);
@@ -61,6 +65,7 @@ final class Prompt {
         ActionButton yes = ActionButton.builder(Component.text(confirm)).width(105)
             .action(DialogAction.customClick((response, audience) -> Bukkit.getScheduler().runTask(session.plugin, () -> {
                 if (session.isClosed()) return;
+                session.popupOpened(); // it is only just closing
                 then.accept(key -> {
                     String text = response.getText(key);
                     return text == null ? "" : text;
@@ -72,6 +77,7 @@ final class Prompt {
         DialogBase base = DialogBase.builder(Component.text(title)).pause(false)
             .body(help == null ? List.of() : List.of(DialogBody.plainMessage(Component.text(help))))
             .inputs(fields).build();
+        session.popupOpened();
         session.player.showDialog(Dialog.create(builder -> builder.empty().base(base).type(DialogType.confirmation(yes, no))));
     }
 }

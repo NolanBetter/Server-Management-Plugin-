@@ -103,7 +103,7 @@ final class BlockGuard implements Listener {
         if (event.getAction() != Action.RIGHT_CLICK_BLOCK || block == null || event.useInteractedBlock() == Event.Result.DENY) return;
         if (isCommandBlock(block.getType())) {
             if (stop(player, Feature.COMMAND_BLOCKS, event, "tried to open a command block")) return;
-            boolean wasBlocked = !rules.allowed(Trust.of(block), Feature.COMMAND_BLOCKS);
+            boolean wasBlocked = !rules.allowed(Trust.of(block), Feature.COMMAND_BLOCKS, null);
             if (Trust.set(block, player.getUniqueId()) && wasBlocked) {
                 player.sendMessage(Text.info("This command block is now yours, so it can run again."));
             }
@@ -127,7 +127,6 @@ final class BlockGuard implements Listener {
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     void onPrime(TNTPrimeEvent event) {
-        if (rules.allowed((UUID) null, Feature.TNT)) return;
         Player player = playerBehind(event.getPrimingEntity());
         if (player != null) {
             stop(player, Feature.TNT, event, "tried to light TNT");
@@ -136,7 +135,7 @@ final class BlockGuard implements Listener {
         // One TNT setting off the next is fine: the first one was already checked.
         if (event.getPrimingEntity() instanceof TNTPrimed || event.getPrimingEntity() instanceof ExplosiveMinecart) return;
         // Redstone, fire or a dispenser: go by who placed the TNT.
-        if (!rules.allowed(Trust.ofTnt(event.getBlock()), Feature.TNT)) {
+        if (!rules.allowed(Trust.ofTnt(event.getBlock()), Feature.TNT, event.getBlock().getWorld())) {
             event.setCancelled(true);
             plugin.denyMachine(Feature.TNT, "tnt:" + event.getBlock().getLocation(), "TNT that nobody is allowed to use was about to go off at " + where(event.getBlock().getLocation()));
         }
@@ -152,7 +151,7 @@ final class BlockGuard implements Listener {
     void onExplode(ExplosionPrimeEvent event) {
         Entity entity = event.getEntity();
         if (!(entity instanceof ExplosiveMinecart) && !(entity instanceof SulfurCube)) return;
-        if (rules.allowed(Trust.of(entity), Feature.TNT)) return;
+        if (rules.allowed(Trust.of(entity), Feature.TNT, entity.getWorld())) return;
         event.setCancelled(true);
         plugin.denyMachine(Feature.TNT, "boom:" + entity.getUniqueId(), "A " + entity.getType().getKey().getKey().replace('_', ' ')
             + " with TNT was about to explode at " + where(entity.getLocation()));
@@ -195,7 +194,7 @@ final class BlockGuard implements Listener {
         };
         if (feature == null || event.getBlock().getType() == Material.DROPPER) return;
         UUID user = Trust.of(event.getBlock());
-        if (!rules.allowed(user, feature)) {
+        if (!rules.allowed(user, feature, event.getBlock().getWorld())) {
             event.setCancelled(true);
             plugin.denyMachine(feature, "dispenser:" + event.getBlock().getLocation(), "A dispenser at " + where(event.getBlock().getLocation())
                 + " tried to use " + item.getKey().getKey().replace('_', ' '));

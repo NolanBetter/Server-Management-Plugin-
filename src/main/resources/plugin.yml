@@ -4,4 +4,5 @@ main: dev.nolanbetter.servermanagement.ServerManagement
 api-version: '${minecraft}'
 author: NolanBetter
 description: Decide who can use TNT, command blocks, op and more, from one menu.
+softdepend: [Multiverse-Core, floodgate]
 website: https://github.com/NolanBetter/Server-Management-Plugin-

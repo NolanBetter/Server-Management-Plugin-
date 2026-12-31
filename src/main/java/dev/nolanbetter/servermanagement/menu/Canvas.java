@@ -3,6 +3,9 @@ package dev.nolanbetter.servermanagement.menu;
 import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.entity.Display;
@@ -77,6 +80,25 @@ final class Canvas {
         };
         float size = scale * pixel * near / 0.025f;
         return new Shape(text, 0, shadow, worldX(centre) * near, worldY(y + 9 * scale) * near, -DISTANCE + layer * LAYER, size, size);
+    }
+
+    /**
+     * A row of coloured pixels. Each one is an underlined space, because underlines are the one thing
+     * in Minecraft text that joins up without gaps.
+     */
+    Shape pixels(int layer, float x, float y, float size, int[] colors, int from, int count) {
+        float near = depthScale(layer);
+        TextComponent.Builder row = Component.text();
+        for (int i = 0; i < count; ) {
+            int end = i;
+            while (end < count && colors[from + end] == colors[from + i]) end++;
+            row.append(Component.text(" ".repeat(end - i), TextColor.color(colors[from + i]), TextDecoration.UNDERLINED));
+            i = end;
+        }
+        float unit = size * pixel * near / 0.025f;
+        // A space is 4 font pixels wide and an underline 1 high. A little extra height hides the seams between rows.
+        return new Shape(row.build(), 0, false, worldX(x + count * size / 2 - size / 8) * near, worldY(y + size) * near,
+            -DISTANCE + layer * LAYER, unit / 4, unit * 1.06f);
     }
 
     private float worldX(float x) {

@@ -7,6 +7,7 @@ import dev.nolanbetter.servermanagement.PlayerService.IpBan;
 import dev.nolanbetter.servermanagement.PlayerService.Outcome;
 import dev.nolanbetter.servermanagement.PlayerService.Person;
 import dev.nolanbetter.servermanagement.menu.Canvas.Align;
+import dev.nolanbetter.servermanagement.world.WorldService;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -88,7 +89,7 @@ final class PlayersPage implements Page {
         ui.clickable(180, 80, searchWidth, 16, () -> Prompt.playerName(session, "Search", text -> search = text));
         if (searching) ui.button(398, 80, 48, 16, "Clear", () -> search = "");
 
-        List<Line> lines = lines(players);
+        List<Line> lines = lines(players, session.plugin.worlds());
         lines.removeIf(line -> !(line.person() != null ? line.person().name() : line.address()).toLowerCase().contains(search.toLowerCase()));
         if (lines.isEmpty()) {
             ui.text(4, 312, 190, 1, Align.CENTER, searching ? "Nobody matches your search" : "Nobody here", Ui.DIM);
@@ -111,12 +112,12 @@ final class PlayersPage implements Page {
         });
     }
 
-    private List<Line> lines(PlayerService players) {
+    private List<Line> lines(PlayerService players, WorldService worlds) {
         List<Line> lines = new ArrayList<>();
         switch (tab) {
             case ONLINE -> players.online().forEach(person -> {
                 var player = Bukkit.getPlayer(person.id());
-                if (player != null) lines.add(new Line(person, null, player.getPing() + " ms, " + player.getWorld().getName(), true));
+                if (player != null) lines.add(new Line(person, null, player.getPing() + " ms, " + worlds.of(player.getWorld()).title, true));
             });
             case WHITELIST -> players.whitelisted().forEach(person -> lines.add(status(person)));
             case OP -> players.ops().forEach(person -> lines.add(status(person)));
@@ -199,7 +200,7 @@ final class PlayersPage implements Page {
             ui.text(4, x, y + 11, 0.75f, Align.LEFT, "Can use everything. Can't be banned.", Ui.DIM);
             return;
         }
-        y = action(ui, x, y, "Rules For This Player...", () -> session.open(new PersonPage(person, this)));
+        y = action(ui, x, y, "Rules For This Player...", () -> session.open(new PersonPage(person)));
         if (player.isOnline()) {
             y = action(ui, x, y, "Kick...", () -> Prompt.reason(session, "Kick " + person.name(), "Kick",
                 reason -> session.toast(players.kick(person, reason, by))));

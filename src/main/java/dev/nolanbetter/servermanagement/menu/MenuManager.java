@@ -36,9 +36,20 @@ import org.jspecify.annotations.Nullable;
 public final class MenuManager implements Listener {
     private final ServerManagement plugin;
     private final Map<UUID, MenuSession> sessions = new HashMap<>();
+    private final Menu management, worlds;
 
     public MenuManager(ServerManagement plugin) {
         this.plugin = plugin;
+        management = new Menu(player -> plugin.rules().isOwner(player.getUniqueId()), player -> "Owner", List.of(
+            new Menu.Tab("Rules", RulesPage::new),
+            new Menu.Tab("Players", PlayersPage::new),
+            new Menu.Tab("Worlds", () -> new WorldsPage(WorldsPage.Show.MANAGE)),
+            new Menu.Tab("Activity", ActivityPage::new),
+            new Menu.Tab("Settings", () -> new SettingsPage(true))));
+        worlds = new Menu(player -> true, player -> plugin.worlds().available() ? "In " + plugin.worlds().of(player.getWorld()).title : "Online", List.of(
+            new Menu.Tab("Worlds", () -> new WorldsPage(WorldsPage.Show.ALL)),
+            new Menu.Tab("My Worlds", () -> new WorldsPage(WorldsPage.Show.MINE)),
+            new Menu.Tab("Settings", () -> new SettingsPage(false))));
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             for (MenuSession session : List.copyOf(sessions.values())) {
                 if (!session.isClosed()) session.tick();
@@ -46,16 +57,26 @@ public final class MenuManager implements Listener {
         }, 1, 1);
     }
 
-    public void open(Player player) {
+    /** The /sm menu. Only for owners. */
+    public void openManagement(Player player) {
+        if (plugin.rules().isOwner(player.getUniqueId())) open(player, management);
+    }
+
+    /** The /worlds menu, for everybody. */
+    public void openWorlds(Player player) {
+        open(player, worlds);
+    }
+
+    private void open(Player player, Menu menu) {
         if (sessions.containsKey(player.getUniqueId())) {
             close(player);
             return;
         }
-        if (!plugin.rules().isOwner(player.getUniqueId()) || player.isDead()) return;
+        if (player.isDead()) return;
         if (player.isSleeping()) player.wakeup(false);
         if (player.isInsideVehicle()) player.leaveVehicle();
         player.closeInventory();
-        MenuSession session = new MenuSession(plugin, player);
+        MenuSession session = new MenuSession(plugin, player, menu);
         if (!session.isSeated()) {
             session.close(true);
             player.sendMessage(Component.text("Another plugin stopped the menu from opening here. You can still use /sm help.", NamedTextColor.RED));

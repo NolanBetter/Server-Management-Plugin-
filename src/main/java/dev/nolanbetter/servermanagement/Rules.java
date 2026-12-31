@@ -1,5 +1,8 @@
 package dev.nolanbetter.servermanagement;
 
+import dev.nolanbetter.servermanagement.menu.ClientView;
+import dev.nolanbetter.servermanagement.world.Role;
+import dev.nolanbetter.servermanagement.world.WorldInfo;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -13,6 +16,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import org.bukkit.Bukkit;
+import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -37,6 +42,8 @@ public final class Rules {
     private final Map<Feature, Set<String>> commands = new EnumMap<>(Feature.class);
     private final Map<UUID, Exceptions> exceptions = new LinkedHashMap<>();
     private final Set<UUID> approvedOps = new HashSet<>();
+    /** Names of players who were added before they ever joined. */
+    private final Map<UUID, String> names = new HashMap<>();
     private boolean opsKnown;
     private boolean protection;
 
@@ -89,6 +96,14 @@ public final class Rules {
                 if (!access.isEmpty()) exceptions.put(id, new Exceptions(section.getString("name", key), access));
             }
         }
+        names.clear();
+        ConfigurationSection remembered = data.getConfigurationSection("names");
+        if (remembered != null) {
+            for (String key : remembered.getKeys(false)) {
+                UUID id = parseId(key);
+                if (id != null) names.put(id, remembered.getString(key));
+            }
+        }
         approvedOps.clear();
         opsKnown = data.contains("ops");
         for (String key : data.getStringList("ops")) {
@@ -106,6 +121,7 @@ public final class Rules {
             player.access().forEach((feature, access) ->
                 data.set("players." + id + "." + feature.id, access.name().toLowerCase(Locale.ROOT)));
         });
+        names.forEach((id, name) -> data.set("names." + id, name));
         if (opsKnown) data.set("ops", approvedOps.stream().map(UUID::toString).sorted().toList());
         try {
             data.save(dataFile);
@@ -132,10 +148,22 @@ public final class Rules {
 
     // ---- the actual questions ----
 
-    public boolean allowed(@Nullable UUID player, Feature feature) {
-        if (!protection) return true;
+    /**
+     * @param player null when nobody knows who is behind it, such as TNT that was already there
+     * @param world  where it happens. In a friend's world its creator decides about TNT and mobs.
+     *               Null when it could reach any world, so only the server owner's rules count.
+     */
+    public boolean allowed(@Nullable UUID player, Feature feature, @Nullable World world) {
+        if (!protection || isOwner(player)) return true;
+        if (feature == Feature.TNT && isBot(player) && plugin.getConfig().getBoolean("bots-use-tnt")) return true;
+        if (feature.friendsDecide && world != null) {
+            WorldInfo info = plugin.worlds().of(world);
+            if (info.isFriendWorld()) {
+                return player == null
+                    || access(player, feature) != Access.BLOCKED && plugin.worlds().role(player, info).includes(Role.EVERYTHING);
+            }
+        }
         if (player == null) return openToEveryone.get(feature);
-        if (isOwner(player)) return true;
         return switch (access(player, feature)) {
             case ALLOWED -> true;
             case BLOCKED -> false;
@@ -144,7 +172,13 @@ public final class Rules {
     }
 
     public boolean allowed(Player player, Feature feature) {
-        return allowed(player.getUniqueId(), feature);
+        return allowed(player.getUniqueId(), feature, player.getWorld());
+    }
+
+    /** Fight Bots and other fake players. */
+    private static boolean isBot(@Nullable UUID id) {
+        Player player = id == null ? null : Bukkit.getPlayer(id);
+        return player != null && !ClientView.isRealPlayer(player);
     }
 
     public boolean isOwner(@Nullable UUID player) {
@@ -248,6 +282,14 @@ public final class Rules {
 
     public long exceptionCount(Feature feature) {
         return exceptions.values().stream().filter(entry -> entry.access().containsKey(feature)).count();
+    }
+
+    void rememberName(UUID id, String name) {
+        if (!name.equals(names.put(id, name))) saveData();
+    }
+
+    @Nullable String rememberedName(UUID id) {
+        return names.get(id);
     }
 
     // ---- op list ----

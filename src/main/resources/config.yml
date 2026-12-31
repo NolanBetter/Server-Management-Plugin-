@@ -43,14 +43,29 @@ bad-items: clean
 # Tell owners in chat when someone tries something that is blocked.
 alerts: true
 
+# Let Fight Bots use TNT minecarts and TNT when only you can.
+# Careful: friends who can use /fb could then blow things up with a bot.
+bots-use-tnt: false
+
+worlds:
+  # Let friends make their own worlds with /worlds (needs Multiverse-Core).
+  friends-can-create: true
+  # How many worlds each friend can have.
+  per-player: 2
+  # How wide friends' worlds are, in blocks.
+  size: 10000
+  # Friends' worlds are unloaded after being empty this long, to save memory.
+  sleep-after-minutes: 5
+
 updates:
   # Download new versions from GitHub. They switch on at the next restart.
   auto: true
   check-every-minutes: 30
   # Restart to finish an update once nobody has been online for a minute.
-  # Needs a working restart-script in spigot.yml.
+  # Turn this on in the menu, which first tests if your host starts the server again.
   restart-when-empty: false
 
+# How the menu starts out for new players. Everyone can change their own.
 menu:
   sounds: true
   see-through: true

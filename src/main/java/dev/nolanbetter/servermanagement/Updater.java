@@ -20,7 +20,6 @@ import java.util.jar.JarFile;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.bukkit.Bukkit;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -43,7 +42,6 @@ public final class Updater {
     private String status = "Not checked yet";
     private @Nullable String installed;
     private @Nullable String lastLogged;
-    private int emptySeconds;
 
     Updater(ServerManagement plugin, File runningJar) {
         this.plugin = plugin;
@@ -55,7 +53,6 @@ public final class Updater {
         Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (plugin.getConfig().getBoolean("updates.auto", true)) check(true, this::logOnce);
         }, 20 * 10, 20 * 60 * minutes);
-        Bukkit.getScheduler().runTaskTimer(plugin, this::restartIfEmpty, 20, 20);
     }
 
     void stop() {
@@ -174,25 +171,6 @@ public final class Updater {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
-        }
-    }
-
-    // ---- restarting to finish an update ----
-
-    /** Without a restart script, "restart" would just switch the server off. */
-    public boolean canRestart() {
-        String script = YamlConfiguration.loadConfiguration(new File("spigot.yml")).getString("settings.restart-script", "");
-        return !script.isBlank() && new File(script.split(" ")[0]).isFile();
-    }
-
-    private void restartIfEmpty() {
-        boolean restart = installed != null && Bukkit.getOnlinePlayers().isEmpty()
-            && plugin.getConfig().getBoolean("updates.restart-when-empty") && canRestart();
-        emptySeconds = restart ? emptySeconds + 1 : 0;
-        if (emptySeconds >= 60) {
-            emptySeconds = 0;
-            plugin.getLogger().info("Nobody is online, restarting to finish the update to " + installed + ".");
-            Bukkit.restart();
         }
     }
 }

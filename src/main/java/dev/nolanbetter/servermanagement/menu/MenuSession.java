@@ -3,6 +3,8 @@ package dev.nolanbetter.servermanagement.menu;
 import dev.nolanbetter.servermanagement.PlayerService.Outcome;
 import dev.nolanbetter.servermanagement.ServerManagement;
 import dev.nolanbetter.servermanagement.menu.Canvas.Align;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -40,7 +42,12 @@ public final class MenuSession {
     private final Canvas canvas;
     private final Cursor cursor;
 
-    private Page page;
+    private final Menu menu;
+    private final MenuPrefs prefs;
+    private final EscapeKey escape;
+    /** The home page at the bottom, and whatever was opened from there on top. */
+    private final Deque<Page> pages = new ArrayDeque<>();
+    private int activeTab;
     private List<Ui.Region> regions = List.of();
     private float cursorX = Canvas.WIDTH / 2, cursorY = Canvas.HEIGHT / 2;
     private float lastYaw, lastPitch;
@@ -48,14 +55,18 @@ public final class MenuSession {
     private int hot = -1;
     private boolean dirty = true;
     private int lastClick = -10;
+    private int lastMove;
     private @Nullable Outcome toast;
     private int toastUntil;
     private boolean closed;
 
-    MenuSession(ServerManagement plugin, Player player) {
+    MenuSession(ServerManagement plugin, Player player, Menu menu) {
         this.plugin = plugin;
         this.player = player;
-        this.page = new RulesPage();
+        this.menu = menu;
+        prefs = new MenuPrefs(player, plugin.getConfig());
+        escape = new EscapeKey(player);
+        pages.push(menu.tabs().getFirst().page().get());
         start = player.getLocation();
         wasFlying = player.isFlying();
 
@@ -70,7 +81,7 @@ public final class MenuSession {
         });
         for (Entity entity : List.of(seat, camera, clickCatcher)) player.showEntity(plugin, entity);
 
-        canvas = new Canvas(plugin, player, eye, settings().getInt("menu.size", 100));
+        canvas = new Canvas(plugin, player, eye, prefs.size);
         cursor = new Cursor(canvas);
         render();
         moveCursorTo(cursorX, cursorY);
@@ -124,10 +135,18 @@ public final class MenuSession {
         return plugin.getConfig();
     }
 
+    MenuPrefs prefs() {
+        return prefs;
+    }
+
     // ---- every tick ----
 
     void tick() {
         age++;
+        if (!menu.mayUse().test(player)) {
+            plugin.menu().close(player);
+            return;
+        }
         // Give the client a moment to load the camera entity before looking through it.
         if (age == 2 || age == 4 || age == 10) {
             try {
@@ -146,6 +165,11 @@ public final class MenuSession {
             dirty = true;
         }
         int nowHot = clickableAtCursor();
+        if (age > 10 && escape.pressed(age, nowHot >= 0, age - lastMove)) {
+            player.closeInventory(); // takes the Esc menu away again
+            back();
+            if (closed) return;
+        }
         if (dirty || nowHot != hot || age % 20 == 0) {
             render();
             hot = clickableAtCursor();
@@ -158,21 +182,42 @@ public final class MenuSession {
         lastYaw = yaw;
         lastPitch = pitch;
         if (age <= 3 || turn == 0 && tilt == 0) return; // sitting down can turn the head by itself
-        float speed = SPEED * settings().getInt("menu.sensitivity", 50) / 50f;
+        float speed = SPEED * prefs.sensitivity / 50f;
+        lastMove = age;
         moveCursorTo(Math.clamp(cursorX + turn * speed, 0, Canvas.WIDTH - 5), Math.clamp(cursorY + tilt * speed, 0, Canvas.HEIGHT - 8));
     }
 
     private void moveCursorTo(float x, float y) {
         cursorX = x;
         cursorY = y;
-        cursor.show(x, y, settings().getString("menu.cursor-color", "white"));
+        cursor.show(x, y, prefs.cursorColor);
     }
 
     private void hideHand() {
         try {
-            ClientView.hideHand(player, () -> Bukkit.getScheduler().runTask(plugin, () -> {
-                if (!closed) click();
-            }));
+            ClientView.start(player, new ClientView.Listener() {
+                @Override
+                public void onClick() {
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (!closed) click();
+                    });
+                }
+
+                @Override
+                public void onProbeArrived() {
+                    escape.probeArrived();
+                }
+
+                @Override
+                public void onProbeAnswered() {
+                    escape.probeAnswered();
+                }
+
+                @Override
+                public void onGameTick() {
+                    escape.gameTicked();
+                }
+            });
         } catch (ReflectiveOperationException | RuntimeException e) {
             plugin.getLogger().warning("Could not hide the crosshair in the menu: " + e);
         }
@@ -191,9 +236,9 @@ public final class MenuSession {
 
     private void render() {
         dirty = false;
-        Ui ui = new Ui(canvas, cursorX, cursorY, settings().getBoolean("menu.see-through", true));
+        Ui ui = new Ui(canvas, cursorX, cursorY, prefs.seeThrough);
         drawTopBar(ui);
-        page.draw(ui, this);
+        pages.getFirst().draw(ui, this);
         if (toast != null) {
             float width = FontWidth.of(toast.message()) + 20;
             ui.rectangle(20, 320 - width / 2, 338, width, 17, toast.ok() ? 0xFF2F6B2F : 0xFF7A2B2B);
@@ -214,29 +259,57 @@ public final class MenuSession {
         ui.text(3, 34, 24, "X (E)", Ui.WHITE);
         ui.clickable(28, 17, 34, 20, () -> plugin.menu().close(player));
 
-        tab(ui, 184, "Rules", page instanceof RulesPage || page instanceof FeaturePage, RulesPage::new);
-        tab(ui, 252, "Players", page instanceof PlayersPage || page instanceof PersonPage, PlayersPage::new);
-        tab(ui, 320, "Activity", page instanceof ActivityPage, ActivityPage::new);
-        tab(ui, 388, "Settings", page instanceof SettingsPage, SettingsPage::new);
+        float x = 320 - menu.tabs().size() * 34;
+        for (int i = 0; i < menu.tabs().size(); i++) {
+            int tab = i;
+            if (ui.hovering(x, 18, 64, 19)) ui.rectangle(1, x, 18, 64, 19, 0xFF6A6A6A);
+            if (tab == activeTab) ui.rectangle(2, x, 36, 64, 1, 0xFFFFFFFF);
+            ui.text(3, x + 32, 24, 1, Align.CENTER, menu.tabs().get(i).title(), Ui.WHITE);
+            ui.clickable(x, 18, 64, 19, () -> openTab(tab));
+            x += 68;
+        }
 
-        float nameWidth = FontWidth.of(player.getName());
-        ui.text(3, 607 - nameWidth, 20, player.getName(), Ui.WHITE);
-        ui.text(3, 607 - nameWidth, 30, "Owner", Ui.GOOD);
-        ui.head(3, 607 - nameWidth - 24, 19, 18, player.getUniqueId(), player.getName());
-    }
-
-    private void tab(Ui ui, float x, String title, boolean active, java.util.function.Supplier<Page> target) {
-        if (ui.hovering(x, 18, 64, 19)) ui.rectangle(1, x, 18, 64, 19, 0xFF6A6A6A);
-        if (active) ui.rectangle(2, x, 36, 64, 1, 0xFFFFFFFF);
-        ui.text(3, x + 32, 24, 1, Align.CENTER, title, Ui.WHITE);
-        ui.clickable(x, 18, 64, 19, () -> open(target.get()));
+        String subtitle = FontWidth.fit(menu.subtitle().apply(player), 110);
+        float width = Math.max(FontWidth.of(player.getName()), FontWidth.of(subtitle));
+        ui.text(3, 607 - width, 20, player.getName(), Ui.WHITE);
+        ui.text(3, 607 - width, 30, subtitle, Ui.GOOD);
+        ui.head(3, 607 - width - 24, 19, 18, player.getUniqueId(), player.getName());
     }
 
     // ---- used by pages ----
 
     void open(Page next) {
-        page = next;
+        pages.push(next);
         dirty = true;
+    }
+
+    void openTab(int tab) {
+        pages.clear();
+        pages.push(menu.tabs().getFirst().page().get());
+        if (tab != 0) pages.push(menu.tabs().get(tab).page().get());
+        activeTab = tab;
+        dirty = true;
+    }
+
+    boolean isShowing(Page page) {
+        return pages.getFirst() == page;
+    }
+
+    /** One page back, or out of the menu from the home page. */
+    void back() {
+        if (pages.size() == 1) {
+            plugin.menu().close(player);
+            return;
+        }
+        pages.pop();
+        if (pages.size() == 1) activeTab = 0;
+        play(Sound.UI_BUTTON_CLICK, 0.8f);
+        dirty = true;
+    }
+
+    /** A pop-up is opening, so the next screen probes going unanswered doesn't mean Esc. */
+    void popupOpened() {
+        escape.pause();
     }
 
     void redraw() {
@@ -254,9 +327,9 @@ public final class MenuSession {
         return cursorX;
     }
 
-    void settingsChanged() {
-        plugin.saveConfig();
-        canvas.resize(settings().getInt("menu.size", 100));
+    void prefsChanged() {
+        prefs.save();
+        canvas.resize(prefs.size);
         moveCursorTo(cursorX, cursorY);
         dirty = true;
     }
@@ -292,7 +365,7 @@ public final class MenuSession {
     }
 
     private void play(Sound sound, float pitch) {
-        if (settings().getBoolean("menu.sounds", true)) player.playSound(player, sound, SoundCategory.MASTER, 0.35f, pitch);
+        if (prefs.sounds) player.playSound(player, sound, SoundCategory.MASTER, 0.35f, pitch);
     }
 
     // ---- closing ----
@@ -304,7 +377,7 @@ public final class MenuSession {
         try {
             if (player.isOnline()) {
                 ClientView.look(player, player);
-                ClientView.showHand(player);
+                ClientView.stop(player);
             }
         } catch (ReflectiveOperationException | RuntimeException e) {
             plugin.getLogger().warning("Could not reset the camera: " + e);

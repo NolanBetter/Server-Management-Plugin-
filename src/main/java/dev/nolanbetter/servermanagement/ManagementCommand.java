@@ -13,6 +13,7 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import dev.nolanbetter.servermanagement.PlayerService.Outcome;
 import dev.nolanbetter.servermanagement.PlayerService.Person;
 import dev.nolanbetter.servermanagement.Rules.Access;
+import dev.nolanbetter.servermanagement.world.WorldInfo;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 import java.time.Duration;
@@ -48,16 +49,10 @@ final class ManagementCommand {
     void register(Commands commands) {
         LiteralArgumentBuilder<CommandSourceStack> root = literal("sm")
             .requires(source -> mayUse(source.getSender()))
-            .executes(run(sender -> {
-                if (sender instanceof Player player) plugin.menu().open(player);
-                else help(sender);
-            }));
+            .executes(run(this::openMenu));
 
         root.then(literal("help").executes(run(this::help)));
-        root.then(literal("menu").executes(run(sender -> {
-            if (sender instanceof Player player) plugin.menu().open(player);
-            else sender.sendMessage(Text.bad("The menu only works in game. Type \"sm help\" for the console commands."));
-        })));
+        root.then(literal("menu").executes(run(this::openMenu)));
         root.then(literal("status").executes(run(this::status)));
         root.then(literal("protection")
             .then(literal("on").executes(run(sender -> setProtection(sender, true))))
@@ -107,6 +102,23 @@ final class ManagementCommand {
             .then(literal("remove").then(playerArgument(() -> names(players.whitelisted()))
                 .executes(withPlayer((sender, person) -> players.setWhitelisted(person, false, by(sender)))))));
 
+        root.then(literal("world")
+            .then(literal("list").executes(run(this::listWorlds)))
+            .then(literal("access").then(worldArgument()
+                .then(literal("everyone").executes(context -> setAccess(context, WorldInfo.Join.EVERYONE)))
+                .then(literal("invited").executes(context -> setAccess(context, WorldInfo.Join.INVITED)))
+                .then(literal("nobody").executes(context -> setAccess(context, WorldInfo.Join.NOBODY)))))
+            .then(literal("give").then(worldArgument().then(playerArgument(this::everyoneKnown).executes(context -> {
+                WorldInfo info = world(context);
+                return info == null ? 0 : act(context, person -> plugin.worlds().give(info, person, by(sender(context))));
+            }))))
+            .then(literal("delete").then(worldArgument().then(literal("confirm").executes(context -> {
+                WorldInfo info = world(context);
+                if (info == null) return 0;
+                reply(sender(context), plugin.worlds().delete(info, by(sender(context))));
+                return Command.SINGLE_SUCCESS;
+            })))));
+
         root.then(literal("log").executes(run(sender -> log(sender, 10)))
             .then(argument("lines", IntegerArgumentType.integer(1, 100))
                 .executes(context -> {
@@ -140,6 +152,12 @@ final class ManagementCommand {
         return sender instanceof ConsoleCommandSender || sender instanceof RemoteConsoleCommandSender;
     }
 
+    /** The menu for Java players, and the list of commands for everyone who can't see it. */
+    private void openMenu(CommandSender sender) {
+        if (sender instanceof Player player && !plugin.isBedrock(player)) plugin.menu().openManagement(player);
+        else help(sender);
+    }
+
     // ---- output ----
 
     private void help(CommandSender sender) {
@@ -157,6 +175,10 @@ final class ManagementCommand {
             {"sm unban <player>", ""},
             {"sm op|deop <player>", ""},
             {"sm whitelist on|off|add|remove [player]", ""},
+            {"sm world list", "every world and who made it"},
+            {"sm world access <world> everyone|invited|nobody", "who can join"},
+            {"sm world give <world> <player>", "change who manages it"},
+            {"sm world delete <world> confirm", "gone forever"},
             {"sm log [lines]", "what was blocked or changed"},
             {"sm update", "get the newest version now"},
             {"sm owner list|add|remove [name]", "console only"},
@@ -306,7 +328,37 @@ final class ManagementCommand {
         return changed ? Command.SINGLE_SUCCESS : 0;
     }
 
+    private void listWorlds(CommandSender sender) {
+        if (!plugin.worlds().available()) sender.sendMessage(Text.bad("Worlds need the Multiverse-Core plugin."));
+        for (WorldInfo info : plugin.worlds().list(sender instanceof Player player ? player : null)) {
+            sender.sendMessage(Component.text(info.name, NamedTextColor.WHITE).append(Text.info("  " + info.title
+                + (info.isFriendWorld() ? ", by " + info.creator.name() : "") + ", join: " + info.join.name().toLowerCase(Locale.ROOT)
+                + ", " + plugin.worlds().playersIn(info).size() + " there")));
+        }
+    }
+
+    private int setAccess(CommandContext<CommandSourceStack> context, WorldInfo.Join join) {
+        WorldInfo info = world(context);
+        if (info == null) return 0;
+        info.join = join;
+        plugin.worlds().changed(info);
+        plugin.worlds().checkVisitors(info);
+        plugin.activity().add(by(sender(context)), "set who can join " + info.title + " to " + join.title.toLowerCase(Locale.ROOT), false);
+        sender(context).sendMessage(Text.good("Who can join " + info.title + ": " + join.title.toLowerCase(Locale.ROOT) + "."));
+        return Command.SINGLE_SUCCESS;
+    }
+
     // ---- small helpers ----
+
+    private RequiredArgumentBuilder<CommandSourceStack, String> worldArgument() {
+        return argument("world", StringArgumentType.string()).suggests(suggest(() -> plugin.worlds().all().stream().map(info -> info.name).toList()));
+    }
+
+    private @org.jspecify.annotations.Nullable WorldInfo world(CommandContext<CommandSourceStack> context) {
+        WorldInfo info = plugin.worlds().byTitle(text(context, "world"));
+        if (info == null) sender(context).sendMessage(Text.bad("There is no world called " + text(context, "world") + ". Try \"sm world list\"."));
+        return info;
+    }
 
     private static Command<CommandSourceStack> run(Consumer<CommandSender> action) {
         return context -> {
@@ -325,7 +377,7 @@ final class ManagementCommand {
         String name = text(context, "player");
         players.find(name, person -> {
             if (person == null) {
-                sender.sendMessage(Text.bad("There is no Minecraft account called " + name + "."));
+                sender.sendMessage(Text.bad("There is no account called " + name + "."));
                 return;
             }
             Outcome outcome = action.apply(person);

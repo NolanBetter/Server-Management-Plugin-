@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
 public final class CommandScanner {
     /** Commands whose arguments decide what they do, like "/give X tnt" or "/setblock ~ ~ ~ command_block". */
     private static final Set<String> READ_ARGUMENTS = Set.of(
-        "give", "item", "i", "loot", "setblock", "fill", "clone", "place", "data", "execute", "replaceitem", "more", "kit", "createkit");
+        "give", "summon", "item", "i", "loot", "setblock", "fill", "clone", "place", "data", "execute", "replaceitem", "more", "kit", "createkit");
     /** Commands that can carry another command after the word "run". */
     private static final Set<String> CARRIES_COMMAND = Set.of("execute", "return");
 
@@ -42,6 +42,12 @@ public final class CommandScanner {
             if (blocked != null) return blocked;
         }
         return null;
+    }
+
+    /** Commands like /execute can reach other worlds than the one the player is in. */
+    public static boolean reachesOtherWorlds(String commandLine) {
+        String line = commandLine.strip().toLowerCase(Locale.ROOT);
+        return CARRIES_COMMAND.contains(plainName(line.split("\\s+", 2)[0]));
     }
 
     /** Whether the command itself, whatever its arguments, is behind a rule the player doesn't pass. */

@@ -1,6 +1,7 @@
 package dev.nolanbetter.servermanagement.menu;
 
 import dev.nolanbetter.servermanagement.menu.Canvas.Align;
+import dev.nolanbetter.servermanagement.world.SpawnPhotos;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -101,6 +102,13 @@ final class Ui {
 
     private void picture(int layer, float x, float y, float size, Component picture) {
         canvas.draw(canvas.text(layer, x, y, size / 8, Align.LEFT, 8, picture, false));
+    }
+
+    /** A spawn photo made of square pixels. */
+    void photo(int layer, float x, float y, float pixel, SpawnPhotos.Photo photo) {
+        for (int row = 0; row < photo.height(); row++) {
+            canvas.draw(canvas.pixels(layer, x, y + row * pixel, pixel, photo.pixels(), row * photo.width(), photo.width()));
+        }
     }
 
     // ---- things to click ----

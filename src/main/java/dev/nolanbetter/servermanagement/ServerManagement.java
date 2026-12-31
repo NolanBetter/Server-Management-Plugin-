@@ -1,6 +1,8 @@
 package dev.nolanbetter.servermanagement;
 
+import dev.nolanbetter.servermanagement.bedrock.Bedrock;
 import dev.nolanbetter.servermanagement.menu.MenuManager;
+import dev.nolanbetter.servermanagement.world.WorldService;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.util.HashMap;
 import java.util.Map;
@@ -14,6 +16,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.jspecify.annotations.Nullable;
 
 public final class ServerManagement extends JavaPlugin implements Listener {
     private static final long ALERT_COOLDOWN = 5_000;
@@ -27,19 +30,25 @@ public final class ServerManagement extends JavaPlugin implements Listener {
     private OpGuard opGuard;
     private ItemGuard itemGuard;
     private Updater updater;
+    private Restarter restarter;
     private MenuManager menu;
+    private WorldService worlds;
+    private @Nullable Bedrock bedrock;
     private final Map<String, Long> lastAlerts = new HashMap<>();
 
     @Override
     public void onEnable() {
         rules = new Rules(this);
         rules.load();
+        bedrock = Bedrock.find();
+        worlds = new WorldService(this);
         activity = new ActivityLog(this);
         activity.load();
         players = new PlayerService(this);
         opGuard = new OpGuard(this);
         itemGuard = new ItemGuard(this);
         updater = new Updater(this, getFile());
+        restarter = new Restarter(this);
         menu = new MenuManager(this);
 
         var plugins = getServer().getPluginManager();
@@ -48,12 +57,17 @@ public final class ServerManagement extends JavaPlugin implements Listener {
         plugins.registerEvents(new BlockGuard(this), this);
         plugins.registerEvents(itemGuard, this);
         plugins.registerEvents(menu, this);
-        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS,
-            event -> new ManagementCommand(this).register(event.registrar()));
+        plugins.registerEvents(restarter, this);
+        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
+            new ManagementCommand(this).register(event.registrar());
+            new WorldsCommand(this).register(event.registrar());
+        });
 
+        worlds.start();
         opGuard.start();
         itemGuard.start();
         updater.start();
+        restarter.start();
 
         if (!Bukkit.getServerConfig().isProxyOnlineMode()) {
             getLogger().warning("This server is in offline (cracked) mode, so anyone can join as \"" + rules.ownerLabel()
@@ -65,6 +79,7 @@ public final class ServerManagement extends JavaPlugin implements Listener {
     public void onDisable() {
         if (menu != null) menu.closeAll();
         if (updater != null) updater.stop();
+        if (restarter != null) restarter.stop();
     }
 
     public Rules rules() {
@@ -87,6 +102,23 @@ public final class ServerManagement extends JavaPlugin implements Listener {
         return updater;
     }
 
+    public Restarter restarter() {
+        return restarter;
+    }
+
+    /** Null when Floodgate isn't installed. */
+    public @Nullable Bedrock bedrock() {
+        return bedrock;
+    }
+
+    public boolean isBedrock(Player player) {
+        return bedrock != null && bedrock.isPlaying(player.getUniqueId());
+    }
+
+    public WorldService worlds() {
+        return worlds;
+    }
+
     public MenuManager menu() {
         return menu;
     }
@@ -105,7 +137,7 @@ public final class ServerManagement extends JavaPlugin implements Listener {
     }
 
     /** Applies a change right away: tab completion, and items people are already holding. */
-    void rulesChanged() {
+    public void rulesChanged() {
         for (Player player : Bukkit.getOnlinePlayers()) player.updateCommands();
         itemGuard.checkEveryone();
     }

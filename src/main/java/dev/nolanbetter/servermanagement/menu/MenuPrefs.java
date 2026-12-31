@@ -1,0 +1,36 @@
+package dev.nolanbetter.servermanagement.menu;
+
+import org.bukkit.NamespacedKey;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Player;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
+
+/** How the menu looks and feels for one player. Saved with the player, starting from the values in config.yml. */
+final class MenuPrefs {
+    private final PersistentDataContainer data;
+    boolean sounds, seeThrough;
+    int size, sensitivity;
+    String cursorColor;
+
+    MenuPrefs(Player player, ConfigurationSection defaults) {
+        data = player.getPersistentDataContainer();
+        sounds = data.getOrDefault(key("sounds"), PersistentDataType.BOOLEAN, defaults.getBoolean("menu.sounds", true));
+        seeThrough = data.getOrDefault(key("see_through"), PersistentDataType.BOOLEAN, defaults.getBoolean("menu.see-through", true));
+        size = data.getOrDefault(key("size"), PersistentDataType.INTEGER, defaults.getInt("menu.size", 100));
+        sensitivity = data.getOrDefault(key("sensitivity"), PersistentDataType.INTEGER, defaults.getInt("menu.sensitivity", 50));
+        cursorColor = data.getOrDefault(key("cursor_color"), PersistentDataType.STRING, defaults.getString("menu.cursor-color", "white"));
+    }
+
+    void save() {
+        data.set(key("sounds"), PersistentDataType.BOOLEAN, sounds);
+        data.set(key("see_through"), PersistentDataType.BOOLEAN, seeThrough);
+        data.set(key("size"), PersistentDataType.INTEGER, size);
+        data.set(key("sensitivity"), PersistentDataType.INTEGER, sensitivity);
+        data.set(key("cursor_color"), PersistentDataType.STRING, cursorColor);
+    }
+
+    private static NamespacedKey key(String name) {
+        return new NamespacedKey("servermanagement", "menu_" + name);
+    }
+}

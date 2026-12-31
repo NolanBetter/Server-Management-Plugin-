@@ -5,6 +5,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Bukkit;
+import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.command.BlockCommandSender;
 import org.bukkit.command.Command;
@@ -52,7 +53,8 @@ final class CommandGuard implements Listener {
 
     private void checkPlayerCommand(PlayerCommandPreprocessEvent event) {
         Player player = event.getPlayer();
-        Feature blocked = scanner.findBlocked(event.getMessage(), feature -> rules.allowed(player, feature));
+        World world = CommandScanner.reachesOtherWorlds(event.getMessage()) ? null : player.getWorld();
+        Feature blocked = scanner.findBlocked(event.getMessage(), feature -> rules.allowed(player.getUniqueId(), feature, world));
         if (blocked == null) return;
         event.setCancelled(true);
         plugin.deny(player, blocked, "tried " + event.getMessage());
@@ -97,7 +99,7 @@ final class CommandGuard implements Listener {
 
     /** A command block has the rights of whoever last placed or opened it. */
     private boolean commandBlockMayRun(String command, UUID editor) {
-        return rules.allowed(editor, Feature.COMMAND_BLOCKS)
-            && scanner.findBlocked(command, feature -> rules.allowed(editor, feature)) == null;
+        return rules.allowed(editor, Feature.COMMAND_BLOCKS, null)
+            && scanner.findBlocked(command, feature -> rules.allowed(editor, feature, null)) == null;
     }
 }

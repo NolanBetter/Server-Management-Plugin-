@@ -10,6 +10,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryCreativeEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
@@ -35,6 +36,12 @@ final class ItemGuard implements Listener {
 
     @EventHandler
     void onJoin(PlayerJoinEvent event) {
+        checkSoon(event.getPlayer());
+    }
+
+    /** Spawn eggs from a friend's own world don't come along to the main worlds. */
+    @EventHandler
+    void onChangeWorld(PlayerChangedWorldEvent event) {
         checkSoon(event.getPlayer());
     }
 

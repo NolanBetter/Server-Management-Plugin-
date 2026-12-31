@@ -23,7 +23,7 @@ public final class OpGuard {
     void start() {
         if (!rules.opsKnown()) {
             rules.approveOps(currentOps());
-            String names = String.join(", ", Bukkit.getOperators().stream().map(PlayerService::nameOf).sorted().toList());
+            String names = String.join(", ", Bukkit.getOperators().stream().map(plugin.players()::nameOf).sorted().toList());
             plugin.getLogger().info(names.isEmpty() ? "Nobody has op right now." : "Players who already have op and keep it for now: " + names);
         }
         Bukkit.getScheduler().runTaskTimer(plugin, this::check, 20, 20);
@@ -49,13 +49,13 @@ public final class OpGuard {
         for (OfflinePlayer op : Bukkit.getOperators()) {
             if (approved.contains(op.getUniqueId())) continue;
             op.setOp(false);
-            plugin.denyMachine(Feature.OP, "op:" + op.getUniqueId(), PlayerService.nameOf(op) + " got op without permission, so it was removed");
+            plugin.denyMachine(Feature.OP, "op:" + op.getUniqueId(), plugin.players().nameOf(op) + " got op without permission, so it was removed");
         }
         for (UUID owner : rules.ownerIds()) {
             OfflinePlayer player = Bukkit.getOfflinePlayer(owner);
             if (approved.contains(owner) && !player.isOp()) {
                 player.setOp(true);
-                plugin.denyMachine(Feature.OP, "deop:" + owner, "Someone took op from " + PlayerService.nameOf(player) + ", so it was given back");
+                plugin.denyMachine(Feature.OP, "deop:" + owner, "Someone took op from " + plugin.players().nameOf(player) + ", so it was given back");
             }
         }
     }
