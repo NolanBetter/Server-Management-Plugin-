@@ -34,10 +34,10 @@ import org.jspecify.annotations.Nullable;
  */
 public final class Powers implements Listener {
     /** Commands that change a world or the players in it. In a friend's world only for its creator and ops, with cheats on. */
-    private static final Set<String> CHEATS = Set.of("attribute", "clear", "clone", "damage", "data", "difficulty", "effect", "enchant",
+    private static final Set<String> CHEATS = Set.of("attribute", "clear", "clone", "compute", "damage", "data", "difficulty", "effect", "enchant",
         "execute", "experience", "fill", "fillbiome", "gamemode", "gamerule", "give", "item", "kill", "locate", "loot", "particle", "place",
-        "playsound", "ride", "rotate", "seed", "setblock", "spawnpoint", "spreadplayers", "stopsound", "summon", "teleport", "tellraw",
-        "time", "title", "tp", "weather", "xp");
+        "playsound", "posteffect", "ride", "rotate", "seed", "setblock", "spawnpoint", "spreadplayers", "stopsound", "summon", "swing",
+        "teleport", "tellraw", "time", "title", "tp", "weather", "xp");
     /** Settings of a whole world. In the main worlds they are the owner's. */
     private static final Set<String> WORLD_SETTINGS = Set.of("gamerule", "difficulty", "defaultgamemode", "worldborder", "setworldspawn");
     /** These have a better place in the menu, which also remembers them. */

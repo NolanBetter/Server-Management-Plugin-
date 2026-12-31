@@ -10,9 +10,9 @@ public enum Feature {
     TNT("tnt", "TNT", "Place, light or spawn TNT", "blocks", "block/tnt_side",
         Set.of(),
         "(?<![a-z_])tnt(_minecart|minecart)?(?![a-z_])"),
-    COMMAND_BLOCKS("commandblocks", "Command Blocks", "Place, open or run command blocks", "blocks", "block/command_block_front",
+    COMMAND_BLOCKS("commandblocks", "Command Blocks", "Command blocks, and signs that run commands", "blocks", "block/command_block_front",
         Set.of(),
-        "command_?block|structure_block|jigsaw"),
+        "command_?block|structure_block|jigsaw|run_command"),
     ATTRIBUTES("attributes", "Attributes", "/attribute, /data and items with boosted stats", "items", "item/nether_star",
         Set.of("attribute", "data"),
         "attribute"),
@@ -20,7 +20,8 @@ public enum Feature {
         Set.of(),
         "unbreakable|enchantments|potion_contents|max_damage|max_stack_size|consumable|death_protection|blocks_attacks"
             + "|damage_resistant|use_remainder|use_cooldown|kinetic_weapon|piercing_weapon|attack_range|minimum_attack_charge"
-            + "|damage_type|potion_duration_scale|container_loot|(?<![a-z_.])(food|tool|weapon|glider)\"?\\s*[=:]"),
+            + "|damage_type|potion_duration_scale|container_loot|dispense_behavior|block_transformer|mob_visibility"
+            + "|cooking_fuel|brewing_fuel|compostable|villager_food|(?<![a-z_.])(food|tool|weapon|glider)\"?\\s*[=:]"),
     MOBS("mobs", "Spawn Mobs", "/summon and creative spawners", "items", "item/zombie_spawn_egg",
         Set.of("summon", "spawnmob", "mob", "spawner"),
         "spawner"),

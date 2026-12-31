@@ -1,6 +1,6 @@
 # ServerManagement
 
-A Paper 26.2 plugin that keeps the dangerous stuff to the owner, and gives every friend worlds of their own that work like little servers inside the server. No Velocity or Multiverse needed.
+A Paper 26.4.1 plugin that keeps the dangerous stuff to the owner, and gives every friend worlds of their own that work like little servers inside the server. No Velocity or Multiverse needed.
 
 - `/admin` (or `/sm`): the owner's menu, to choose who can do what.
 - `/menu`: the home page for everybody. It opens by itself when somebody joins.
@@ -14,8 +14,8 @@ Each one is set to **Only You** or **Everyone**, and you can allow or block sing
 
 | Rule | Id for commands | Covers |
 | --- | --- | --- |
-| TNT | `tnt` | Placing, lighting, dispensing and spawning TNT, TNT minecarts, TNT in sulfur cubes |
-| Command Blocks | `commandblocks` | Placing, opening, breaking and running command blocks, structure blocks and jigsaws |
+| TNT | `tnt` | Placing, lighting, dispensing and spawning TNT, TNT minecarts, TNT in sulfur cubes, items that act like TNT in a dispenser |
+| Command Blocks | `commandblocks` | Placing, opening, breaking and running command blocks, structure blocks and jigsaws, and signs that run commands |
 | Attributes | `attributes` | `/attribute`, `/data`, items with boosted stats |
 | OP Items | `opitems` | Sharpness 255, unbreakable, custom potion effects and other hacked items |
 | Spawn Mobs | `mobs` | `/summon`, spawners placed by ops or in creative |
@@ -42,6 +42,7 @@ Good to know:
 - Players who already had op keep it until you take it away, in the menu under Players > OP or with `sm deop <player>`.
 - Command blocks and dispensers belong to whoever last placed or opened them. Ones from before the plugin don't run until the owner opens them once.
 - TNT that was already in the world, or that comes from world generation, doesn't go off by redstone while TNT is on Only You.
+- When the owner clicks a sign that runs a command, it first shows the command. A second click runs it.
 - On a cracked (offline mode) server anyone can join with the owner's name. Use online mode or a login plugin.
 
 ## The menu

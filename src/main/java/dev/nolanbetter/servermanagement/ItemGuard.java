@@ -15,7 +15,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
-/** Keeps spawn eggs and hacked items out of the inventories of players who may not have them. */
+/** Keeps spawn eggs, hacked items and signs with commands out of the inventories of players who may not have them. */
 final class ItemGuard implements Listener {
     private final ServerManagement plugin;
     private final Rules rules;
@@ -92,7 +92,8 @@ final class ItemGuard implements Listener {
     }
 
     private boolean exempt(Player player) {
-        return rules.allowed(player, Feature.EGGS) && rules.allowed(player, Feature.ATTRIBUTES) && rules.allowed(player, Feature.OP_ITEMS);
+        return rules.allowed(player, Feature.EGGS) && rules.allowed(player, Feature.ATTRIBUTES) && rules.allowed(player, Feature.OP_ITEMS)
+            && rules.allowed(player, Feature.COMMAND_BLOCKS);
     }
 
     private static String describe(ItemStack item) {

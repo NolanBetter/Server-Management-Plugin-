@@ -1,10 +1,13 @@
 package dev.nolanbetter.servermanagement;
 
 import dev.nolanbetter.servermanagement.world.WorldInfo;
+import io.papermc.paper.event.player.PlayerSignCommandPreprocessEvent;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.block.Block;
 import org.bukkit.command.BlockCommandSender;
@@ -53,6 +56,20 @@ final class CommandGuard implements Listener {
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     void onChangedPlayerCommand(PlayerCommandPreprocessEvent event) {
         checkPlayerCommand(event);
+    }
+
+    /** A sign runs its commands as whoever clicks it, so the owner first gets to see what a sign wants to do. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    void onSignCommand(PlayerSignCommandPreprocessEvent event) {
+        Player player = event.getPlayer();
+        if (!rules.isOwner(player.getUniqueId()) || rules.allowed(null, Feature.COMMAND_BLOCKS, null)) return;
+        if (!Trust.set(event.getSign().getBlock(), player.getUniqueId())) return;
+        event.setCancelled(true);
+        player.sendMessage(Text.info("This sign wants to run a command as you. Click it again if that is fine:"));
+        for (Component line : event.getSign().getSide(event.getSide()).lines()) {
+            ClickEvent click = line.clickEvent();
+            if (click != null && click.payload() instanceof ClickEvent.Payload.Text text) player.sendMessage(Component.text(text.value()));
+        }
     }
 
     private void checkPlayerCommand(PlayerCommandPreprocessEvent event) {

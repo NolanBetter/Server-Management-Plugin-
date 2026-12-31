@@ -16,6 +16,7 @@ import java.util.function.Predicate;
 import net.kyori.adventure.key.Key;
 import org.bukkit.Material;
 import org.bukkit.Registry;
+import org.bukkit.Tag;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.jspecify.annotations.Nullable;
@@ -31,6 +32,11 @@ public final class ItemCleaner {
         DataComponentTypes.PIERCING_WEAPON, DataComponentTypes.KINETIC_WEAPON, DataComponentTypes.ATTACK_RANGE,
         DataComponentTypes.MINIMUM_ATTACK_CHARGE, DataComponentTypes.DAMAGE_TYPE, DataComponentTypes.POTION_DURATION_SCALE,
         DataComponentTypes.CONTAINER_LOOT);
+    /** More of the same, by name: some have no constant in the Paper API, and older versions of the game don't have all of them. */
+    private static final List<String> HACKED_BY_NAME = List.of("entity_data", "dispense_behavior", "block_transformer", "mob_visibility",
+        "cooking_fuel", "brewing_fuel", "compostable", "villager_food");
+    /** Where the text of a sign can be. A line can run a command as whoever clicks it. */
+    private static final List<String> SIGN_TEXT = List.of("sign_text_front", "sign_text_back", "block_entity_data");
 
     /**
      * @param item    the cleaned item, or null if nothing should be left
@@ -54,6 +60,7 @@ public final class ItemCleaner {
             broken = Feature.ATTRIBUTES;
         }
         if (!allowed.test(Feature.OP_ITEMS) && removeHackedData(item)) broken = Feature.OP_ITEMS;
+        if (!allowed.test(Feature.COMMAND_BLOCKS) && removeSignCommands(item)) broken = Feature.COMMAND_BLOCKS;
         if (broken != null && delete) return new Result(null, broken);
 
         Feature inside = cleanContents(item, allowed, delete);
@@ -68,9 +75,9 @@ public final class ItemCleaner {
             changed = true;
             if (type == DataComponentTypes.MAX_STACK_SIZE) item.setAmount(Math.min(item.getAmount(), item.getMaxStackSize()));
         }
-        changed |= removeEntityData(item, "entity_data");
+        for (String key : HACKED_BY_NAME) changed |= reset(item, key);
         // Spawners keep their data: spawner plugins store the mob type there, and placing them is checked separately.
-        if (item.getType() != Material.SPAWNER) changed |= removeEntityData(item, "block_entity_data");
+        if (item.getType() != Material.SPAWNER) changed |= reset(item, "block_entity_data");
         changed |= cleanEnchantments(item, DataComponentTypes.ENCHANTMENTS, item.getType() != Material.ENCHANTED_BOOK);
         changed |= cleanEnchantments(item, DataComponentTypes.STORED_ENCHANTMENTS, false);
         changed |= cleanPotion(item);
@@ -78,11 +85,23 @@ public final class ItemCleaner {
         return changed;
     }
 
-    /** Raw mob or block data, which is how an egg or block can carry an overpowered mob or a command. */
-    private static boolean removeEntityData(ItemStack item, String key) {
+    /** Whether this item has other data than normal under this name, such as "dispense_behavior". */
+    static boolean isChanged(ItemStack item, String key) {
         DataComponentType type = Registry.DATA_COMPONENT_TYPE.get(Key.key(key));
-        if (type == null || !item.isDataOverridden(type)) return false;
-        item.resetData(type);
+        return type != null && item.isDataOverridden(type);
+    }
+
+    private static boolean reset(ItemStack item, String key) {
+        if (!isChanged(item, key)) return false;
+        item.resetData(Registry.DATA_COMPONENT_TYPE.get(Key.key(key)));
+        return true;
+    }
+
+    /** Signs keep their normal text, but not text that runs a command. */
+    private static boolean removeSignCommands(ItemStack item) {
+        if (SIGN_TEXT.stream().noneMatch(key -> isChanged(item, key))) return false;
+        if (!Tag.ALL_SIGNS.isTagged(item.getType()) || !item.getItemMeta().getAsComponentString().contains("run_command")) return false;
+        for (String key : SIGN_TEXT) reset(item, key);
         return true;
     }
 

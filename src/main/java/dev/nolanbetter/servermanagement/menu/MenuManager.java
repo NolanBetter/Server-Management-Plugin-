@@ -244,6 +244,7 @@ public final class MenuManager implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     void onTeleport(PlayerTeleportEvent event) {
+        if (event.getCause() == PlayerTeleportEvent.TeleportCause.DISMOUNT) return; // getting off the horse, see above
         MenuSession session = of(event.getPlayer());
         if (session != null && !session.isClosed()) end(event.getPlayer(), false);
     }

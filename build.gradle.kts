@@ -12,6 +12,7 @@ repositories {
 }
 
 dependencies {
+    // The oldest version this runs on. Building against it keeps the jar working on that one and on newer ones.
     compileOnly("io.papermc.paper:paper-api:26.2.build.135-stable")
     compileOnly("io.netty:netty-transport:4.2.15.Final") // part of the server already
     compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT") { isTransitive = false }

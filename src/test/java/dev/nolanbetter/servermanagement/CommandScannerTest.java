@@ -47,6 +47,12 @@ class CommandScannerTest {
         /give @s diamond_sword[enchantments={sharpness:255}] | OP_ITEMS
         /give @s stick[unbreakable={}] | OP_ITEMS
         /give @s stick[minecraft:weapon={}] | OP_ITEMS
+        /give @s dirt[dispense_behavior="minecraft:tnt"] | TNT
+        /give @s dirt[dispense_behavior=[{type:"minecraft:spawn_tnt"}]] | OP_ITEMS
+        /give @s stick[cooking_fuel={burn_time:1000000,speed_multiplier:100.0}] | OP_ITEMS
+        /item fill entity @s container.* with tnt | TNT
+        /item override entity @s weapon.mainhand with frostbite_spawn_egg | EGGS
+        /setblock ~ ~ ~ oak_sign{front_text:{messages:[{text:"",click_event:{action:"run_command",command:"kill @a"}},"","",""]}} | COMMAND_BLOCKS
         /stop | SERVER
         /bukkit:reload confirm | SERVER
         /whitelist off | SERVER

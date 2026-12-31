@@ -71,6 +71,12 @@ public final class ClientView {
             .getConstructor(Class.forName("net.minecraft.world.entity.Entity")).newInstance(handle(through)));
     }
 
+    /** Turns the player's head up or down from where it is. Only their game knows, until it reports the new direction. */
+    static void tilt(Player player, float degrees) throws ReflectiveOperationException {
+        send(player, Class.forName(GAME + "ClientboundPlayerRotationPacket")
+            .getConstructor(float.class, boolean.class, float.class, boolean.class).newInstance(0f, true, degrees, true));
+    }
+
     /**
      * Hides the crosshair and the held item by letting the game think it is in spectator mode.
      * Clicks arrive differently then, so they are passed on to the listener.

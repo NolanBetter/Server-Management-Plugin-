@@ -51,6 +51,7 @@ public final class MenuSession {
     private List<Ui.Region> regions = List.of();
     private float cursorX = Canvas.WIDTH / 2, cursorY = Canvas.HEIGHT / 2;
     private float lastYaw, lastPitch;
+    private final HeadRoom headRoom = new HeadRoom();
     private int age;
     private int hot = -1;
     private boolean dirty = true;
@@ -185,13 +186,25 @@ public final class MenuSession {
 
     private void moveCursor() {
         float yaw = player.getYaw(), pitch = player.getPitch();
-        float turn = Location.normalizeYaw(yaw - lastYaw), tilt = pitch - lastPitch;
+        float turn = Location.normalizeYaw(yaw - lastYaw), tilt = headRoom.withoutCorrection(pitch - lastPitch);
         lastYaw = yaw;
         lastPitch = pitch;
+        keepHeadRoom(pitch);
         if (age <= 3 || turn == 0 && tilt == 0) return; // sitting down can turn the head by itself
         float speed = SPEED * prefs.sensitivity / 50f;
         lastMove = age;
         moveCursorTo(Math.clamp(cursorX + turn * speed, 0, Canvas.WIDTH - 5), Math.clamp(cursorY + tilt * speed, 0, Canvas.HEIGHT - 8));
+    }
+
+    /** A head can't turn further than straight up or down, so it is put back in the middle before it gets stuck there. */
+    private void keepHeadRoom(float pitch) {
+        float correction = headRoom.correctionFor(pitch, age);
+        if (correction == 0) return;
+        try {
+            ClientView.tilt(player, correction);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            headRoom.giveUp();
+        }
     }
 
     private void moveCursorTo(float x, float y) {

@@ -66,7 +66,7 @@ final class SettingsPage implements Page {
             prefs.cursorColor = COLORS.get((COLORS.indexOf(color) + 1) % COLORS.size());
             session.prefsChanged();
         });
-        slider(ui, session, x, 146, "Sensitivity: ", "", prefs.sensitivity, 10, 150, value -> {
+        slider(ui, session, x, 146, "Sensitivity: ", "", prefs.sensitivity, MenuPrefs.MIN_SENSITIVITY, MenuPrefs.MAX_SENSITIVITY, value -> {
             prefs.sensitivity = value;
             session.prefsChanged();
         });

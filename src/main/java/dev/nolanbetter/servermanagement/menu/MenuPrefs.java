@@ -8,6 +8,9 @@ import org.bukkit.persistence.PersistentDataType;
 
 /** How the menu looks and feels for one player. Saved with the player, starting from the values in config.yml. */
 final class MenuPrefs {
+    /** Any slower and it takes several full turns to get across the menu. */
+    static final int MIN_SENSITIVITY = 25, MAX_SENSITIVITY = 150;
+
     private final PersistentDataContainer data;
     boolean sounds, seeThrough;
     int size, sensitivity;
@@ -18,7 +21,8 @@ final class MenuPrefs {
         sounds = data.getOrDefault(key("sounds"), PersistentDataType.BOOLEAN, defaults.getBoolean("menu.sounds", true));
         seeThrough = data.getOrDefault(key("see_through"), PersistentDataType.BOOLEAN, defaults.getBoolean("menu.see-through", true));
         size = data.getOrDefault(key("size"), PersistentDataType.INTEGER, defaults.getInt("menu.size", 100));
-        sensitivity = data.getOrDefault(key("sensitivity"), PersistentDataType.INTEGER, defaults.getInt("menu.sensitivity", 50));
+        sensitivity = Math.clamp(data.getOrDefault(key("sensitivity"), PersistentDataType.INTEGER, defaults.getInt("menu.sensitivity", 50)),
+            MIN_SENSITIVITY, MAX_SENSITIVITY);
         cursorColor = data.getOrDefault(key("cursor_color"), PersistentDataType.STRING, defaults.getString("menu.cursor-color", "white"));
     }
 

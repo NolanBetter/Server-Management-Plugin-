@@ -1,7 +1,9 @@
 package dev.nolanbetter.servermanagement;
 
 import io.papermc.paper.event.entity.SulfurCubeSwallowItemEvent;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -33,6 +35,7 @@ import org.bukkit.event.entity.EntityPlaceEvent;
 import org.bukkit.event.entity.ExplosionPrimeEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 /** TNT, command blocks, spawners and spawn eggs in the world. */
@@ -187,14 +190,11 @@ final class BlockGuard implements Listener {
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     void onDispense(BlockDispenseEvent event) {
         Material item = event.getItem().getType();
-        Feature feature = isEgg(item) ? Feature.EGGS : switch (item) {
-            case TNT, TNT_MINECART -> Feature.TNT;
-            case COMMAND_BLOCK_MINECART -> Feature.COMMAND_BLOCKS;
-            default -> null;
-        };
-        if (feature == null || event.getBlock().getType() == Material.DROPPER) return;
+        Set<Feature> features = dispensed(event.getItem());
+        if (features.isEmpty() || event.getBlock().getType() == Material.DROPPER) return;
         UUID user = Trust.of(event.getBlock());
-        if (!rules.allowed(user, feature, event.getBlock().getWorld())) {
+        Feature feature = features.stream().filter(needed -> !rules.allowed(user, needed, event.getBlock().getWorld())).findFirst().orElse(null);
+        if (feature != null) {
             event.setCancelled(true);
             plugin.denyMachine(feature, "dispenser:" + event.getBlock().getLocation(), "A dispenser at " + where(event.getBlock().getLocation())
                 + " tried to use " + item.getKey().getKey().replace('_', ' '));
@@ -207,6 +207,20 @@ final class BlockGuard implements Listener {
                 }
             });
         }
+    }
+
+    /** The rules a dispenser falls under when it uses this item. */
+    private static Set<Feature> dispensed(ItemStack item) {
+        Set<Feature> features = EnumSet.noneOf(Feature.class);
+        Material type = item.getType();
+        // Since 26.3 an item can carry what a dispenser does with it, so dirt can turn into TNT.
+        String data = ItemCleaner.isChanged(item, "dispense_behavior") ? item.getItemMeta().getAsComponentString() : "";
+        if (!data.isEmpty()) features.add(Feature.OP_ITEMS);
+        if (type == Material.TNT || type == Material.TNT_MINECART || data.contains("tnt")) features.add(Feature.TNT);
+        if (isCommandBlock(type) || type == Material.COMMAND_BLOCK_MINECART) features.add(Feature.COMMAND_BLOCKS);
+        if (type == Material.SPAWNER || type == Material.TRIAL_SPAWNER) features.add(Feature.MOBS);
+        if (isEgg(type) || data.contains("spawn_egg") || data.contains("spawn_mob")) features.add(Feature.EGGS);
+        return features;
     }
 
     // ---- pistons carry TNT along with its owner ----
