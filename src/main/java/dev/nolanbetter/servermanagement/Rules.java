@@ -58,6 +58,11 @@ public final class Rules {
         plugin.saveDefaultConfig();
         plugin.reloadConfig();
         FileConfiguration config = plugin.getConfig();
+        if (!config.contains("config-version", true)) {
+            // These numbers were made for the first version with worlds. Ones the owner picked himself stay.
+            if (config.getInt("worlds.per-player") == 2) config.set("worlds.per-player", 5);
+            if (config.getInt("worlds.sleep-after-minutes") == 5) config.set("worlds.sleep-after-minutes", 2);
+        }
         // Adds settings that are new in this version without touching the ones already set.
         config.options().copyDefaults(true);
         plugin.saveConfig();
@@ -156,12 +161,13 @@ public final class Rules {
     public boolean allowed(@Nullable UUID player, Feature feature, @Nullable World world) {
         if (!protection || isOwner(player)) return true;
         if (feature == Feature.TNT && isBot(player) && plugin.getConfig().getBoolean("bots-use-tnt")) return true;
-        if (feature.friendsDecide && world != null) {
-            WorldInfo info = plugin.worlds().of(world);
-            if (info.isFriendWorld()) {
-                return player == null
-                    || access(player, feature) != Access.BLOCKED && plugin.worlds().role(player, info).includes(Role.EVERYTHING);
-            }
+        WorldInfo info = world == null ? null : plugin.worlds().of(world);
+        if (info != null && info.isFriendWorld()) {
+            boolean everything = player == null || access(player, feature) != Access.BLOCKED
+                && plugin.worlds().role(player, info).includes(Role.EVERYTHING);
+            if (feature.friendsDecide) return everything;
+            // Hacked items are fine as long as they can't leave that world.
+            if ((feature == Feature.OP_ITEMS || feature == Feature.ATTRIBUTES) && player != null && info.ownInventory && everything) return true;
         }
         if (player == null) return openToEveryone.get(feature);
         return switch (access(player, feature)) {
@@ -190,6 +196,15 @@ public final class Rules {
     }
 
     // ---- owners ----
+
+    /** The first owner that has been on the server, or null if none has. */
+    public PlayerService.@Nullable Person firstOwner() {
+        for (String name : ownerNames) {
+            UUID id = ownerIds.get(name.toLowerCase(Locale.ROOT));
+            if (id != null) return new PlayerService.Person(id, name);
+        }
+        return null;
+    }
 
     /** Links an owner name to the account that joined with it. Returns true the first time. */
     boolean linkOwner(Player player) {

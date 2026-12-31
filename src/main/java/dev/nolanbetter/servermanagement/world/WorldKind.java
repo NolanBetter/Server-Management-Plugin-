@@ -1,6 +1,7 @@
 package dev.nolanbetter.servermanagement.world;
 
 import org.bukkit.World.Environment;
+import org.jspecify.annotations.Nullable;
 
 /** The kinds of world a friend can make. */
 public enum WorldKind {
@@ -27,5 +28,18 @@ public enum WorldKind {
         this.environment = environment;
         this.generator = generator;
         this.generatorSettings = generatorSettings;
+    }
+
+    /** The kind with this title, or null for worlds that weren't made with this plugin. */
+    static @Nullable WorldKind byTitle(String title) {
+        for (WorldKind kind : values()) {
+            if (kind.title.equals(title)) return kind;
+        }
+        return null;
+    }
+
+    static Environment environmentOf(String title) {
+        WorldKind kind = byTitle(title);
+        return kind == null ? Environment.NORMAL : kind.environment;
     }
 }

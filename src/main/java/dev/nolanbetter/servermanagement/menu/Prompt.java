@@ -7,6 +7,7 @@ import io.papermc.paper.registry.data.dialog.DialogBase;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.input.DialogInput;
+import io.papermc.paper.registry.data.dialog.input.TextDialogInput;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
 import java.time.Duration;
 import java.util.List;
@@ -19,10 +20,25 @@ import org.jspecify.annotations.Nullable;
 
 /** Pop-up windows for typing something, using Minecraft's own dialog screen. */
 final class Prompt {
+    private static final int NEWS_LENGTH = 400;
+
     private Prompt() {}
 
     static void text(MenuSession session, String title, String label, String current, int maxLength, Consumer<String> then) {
         ask(session, title, null, "Done", List.of(field("text", label, current, maxLength)), values -> then.accept(values.apply("text").strip()));
+    }
+
+    /** For the news, which can have a few lines. */
+    static void lines(MenuSession session, String title, String label, String current, Consumer<String> then) {
+        DialogInput input = DialogInput.text("text", Component.text(label)).width(300).initial(current).maxLength(NEWS_LENGTH)
+            .multiline(TextDialogInput.MultilineOptions.create(8, 100)).build();
+        ask(session, title, null, "Done", List.of(input), values -> then.accept(values.apply("text").strip()));
+    }
+
+    /** Asks for the name of something as proof that they mean it, together with one more thing. */
+    static void confirm(MenuSession session, String title, @Nullable String help, String button, String extra, String current, BiConsumer<String, String> then) {
+        ask(session, title, help, button, List.of(field("name", "World name", "", 24), field("extra", extra, current, 40)),
+            values -> then.accept(values.apply("name").strip(), values.apply("extra").strip()));
     }
 
     static void playerName(MenuSession session, String title, Consumer<String> then) {

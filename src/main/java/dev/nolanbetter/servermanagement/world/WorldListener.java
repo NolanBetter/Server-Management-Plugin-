@@ -1,97 +1,137 @@
 package dev.nolanbetter.servermanagement.world;
 
+import com.destroystokyo.paper.event.player.PlayerPostRespawnEvent;
 import dev.nolanbetter.servermanagement.ServerManagement;
 import dev.nolanbetter.servermanagement.Text;
+import dev.nolanbetter.servermanagement.menu.ClientView;
 import io.papermc.paper.event.player.AsyncPlayerSpawnLocationEvent;
+import io.papermc.paper.event.world.WorldGameRuleChangeEvent;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
-import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
-import org.bukkit.NamespacedKey;
+import org.bukkit.Location;
+import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
-import org.bukkit.persistence.PersistentDataContainer;
-import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 
-/** Who gets into friends' worlds, and the game mode they have there. */
+/** Where players start, who gets into which world, and what changes when they go from one to another. */
 final class WorldListener implements Listener {
-    /** The game mode somebody had in the main worlds, to give back when they return. */
-    private static final NamespacedKey OLD_MODE = new NamespacedKey("servermanagement", "game_mode_before");
-    /** Whether somebody is outside the main worlds. */
-    private static final NamespacedKey AWAY = new NamespacedKey("servermanagement", "away");
-
     private final ServerManagement plugin;
     private final WorldService worlds;
+    /** Where players came from, between the teleport and arriving in the other world. */
+    private final Map<UUID, Location> leaving = new HashMap<>();
 
     WorldListener(ServerManagement plugin, WorldService worlds) {
         this.plugin = plugin;
         this.worlds = worlds;
     }
 
-    /** Also catches /tp and /mv tp, so a closed world is really closed. */
-    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
-    void onTeleport(PlayerTeleportEvent event) {
-        if (event.getTo().getWorld().equals(event.getFrom().getWorld())) return;
-        WorldInfo to = worlds.of(event.getTo().getWorld());
-        if (to == worlds.of(event.getFrom().getWorld()) || worlds.mayJoin(event.getPlayer(), to)) return;
-        event.setCancelled(true);
-        event.getPlayer().sendActionBar(Text.bad(to.title + " isn't open for you"));
-    }
+    // ---- coming and going ----
 
-    /**
-     * Whoever left in another world starts at the main spawn again. If that world is asleep, the server would put
-     * them at the same coordinates in the overworld, which can be high in the air or inside a mountain.
-     */
+    /** Everybody starts at the spawn of the main overworld. Bots don't come through here, so they stay where they were. */
     @EventHandler(priority = EventPriority.HIGH)
     void onSpawn(AsyncPlayerSpawnLocationEvent event) {
-        UUID player = event.getConnection().getProfile().getId();
-        boolean wasAway = player != null && Bukkit.getOfflinePlayer(player).getPersistentDataContainer().has(AWAY);
-        if (wasAway || !WorldService.isMain(event.getSpawnLocation().getWorld())) {
-            event.setSpawnLocation(WorldService.mainWorld().getSpawnLocation().toCenterLocation());
-        }
+        event.setSpawnLocation(WorldService.spawn(WorldService.mainWorld()));
     }
 
-    @EventHandler(priority = EventPriority.HIGH)
+    @EventHandler(priority = EventPriority.LOW)
     void onJoin(PlayerJoinEvent event) {
-        rememberIfAway(event.getPlayer());
-        fixGameMode(event.getPlayer());
-    }
-
-    /** A little later, so this has the last word after Multiverse. */
-    @EventHandler(priority = EventPriority.MONITOR)
-    void onChangeWorld(PlayerChangedWorldEvent event) {
         Player player = event.getPlayer();
-        PersistentDataContainer data = player.getPersistentDataContainer();
-        if (!worlds.of(event.getFrom()).isFriendWorld() && worlds.of(player.getWorld()).isFriendWorld()) {
-            data.set(OLD_MODE, PersistentDataType.STRING, player.getGameMode().name());
-        }
-        rememberIfAway(player);
-        player.updateCommands();
-        Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (player.isOnline()) fixGameMode(player);
-        }, 2);
-    }
-
-    private static void rememberIfAway(Player player) {
-        PersistentDataContainer data = player.getPersistentDataContainer();
-        if (WorldService.isMain(player.getWorld())) data.remove(AWAY);
-        else data.set(AWAY, PersistentDataType.BOOLEAN, true);
-    }
-
-    private void fixGameMode(Player player) {
-        PersistentDataContainer data = player.getPersistentDataContainer();
-        WorldInfo here = worlds.of(player.getWorld());
-        if (here.isFriendWorld()) {
-            player.setGameMode(here.gameMode);
+        if (!ClientView.isRealPlayer(player)) {
+            worlds.botArrived(player.getWorld());
             return;
         }
-        String before = data.get(OLD_MODE, PersistentDataType.STRING);
-        if (before == null) return;
-        data.remove(OLD_MODE);
-        player.setGameMode(GameMode.valueOf(before));
+        worlds.states().settle(player, null);
+        if (!player.isDead()) player.setGameMode(GameMode.SURVIVAL);
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    void onQuit(PlayerQuitEvent event) {
+        worlds.states().rememberNow(event.getPlayer());
+        worlds.states().forget(event.getPlayer());
+        leaving.remove(event.getPlayer().getUniqueId());
+    }
+
+    /** First of all listeners, so the others already see the items and game mode that belong to the new world. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    void onChangeWorld(PlayerChangedWorldEvent event) {
+        Player player = event.getPlayer();
+        if (!ClientView.isRealPlayer(player)) {
+            worlds.botArrived(player.getWorld());
+            return;
+        }
+        Location left = leaving.remove(player.getUniqueId());
+        worlds.states().settle(player, left != null && left.getWorld().equals(event.getFrom()) ? left : null);
+    }
+
+    // ---- dying ----
+
+    /** In a friend's world people come back at their bed there or at its spawn, never in another world. */
+    @EventHandler(priority = EventPriority.HIGH)
+    void onRespawn(PlayerRespawnEvent event) {
+        World died = event.getPlayer().getWorld();
+        if (worlds.states().sameServer(died, event.getRespawnLocation().getWorld())) {
+            if (!worlds.of(died).isFriendWorld() || event.isBedSpawn() || event.isAnchorSpawn()) return;
+        }
+        WorldInfo info = worlds.of(died);
+        World home = info.isFriendWorld() ? worlds.openDimension(info, info.name) : null;
+        event.setRespawnLocation(SafeSpot.near(WorldService.spawn(home != null ? home : WorldService.mainWorld())));
+    }
+
+    /** For players who were dead when they joined, and were left alone until now. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    void onRespawned(PlayerPostRespawnEvent event) {
+        worlds.states().settle(event.getPlayer(), null);
+    }
+
+    // ---- teleporting ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    void onTeleport(PlayerTeleportEvent event) {
+        Player player = event.getPlayer();
+        World from = event.getFrom().getWorld(), to = event.getTo().getWorld();
+        if (from.equals(to) || worlds.states().sameServer(from, to)) return;
+        WorldInfo target = worlds.of(to);
+        boolean owner = plugin.rules().isOwner(player.getUniqueId());
+        boolean command = event.getCause() == TeleportCause.COMMAND;
+        if (owner || command && plugin.isTrustedTeleport()) return; // whoever the owner brings along may come
+        String problem = command || event.getCause() == TeleportCause.SPECTATE ? "You can only teleport to players in the same world" : null;
+        if (problem == null && ClientView.isRealPlayer(player) && !worlds.mayJoin(player, target)) problem = target.title + " isn't open for you";
+        if (problem == null) return;
+        event.setCancelled(true);
+        player.sendActionBar(Text.bad(problem));
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    void onTeleported(PlayerTeleportEvent event) {
+        Player player = event.getPlayer();
+        World from = event.getFrom().getWorld(), to = event.getTo().getWorld();
+        if (from.equals(to)) return;
+        leaving.put(player.getUniqueId(), event.getFrom().clone());
+        // When the owner teleports to somebody in another world, it is to have a look as a spectator.
+        if (event.getCause() == TeleportCause.COMMAND && plugin.rules().isOwner(player.getUniqueId())
+            && !worlds.states().sameServer(from, to)) worlds.states().visitNext(player);
+    }
+
+    // ---- game rules ----
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    void onGameRule(WorldGameRuleChangeEvent event) {
+        if (!worlds.of(event.getWorld()).isFriendWorld()) return;
+        String limited = GameRuleList.limited(event.getGameRule(), event.getValue());
+        if (!limited.equals(event.getValue())) {
+            event.setValue(limited);
+            if (event.getCommandSender() != null) event.getCommandSender().sendMessage(Text.info("The highest that can go is " + limited + ", because all worlds share one server."));
+        }
+        worlds.ruleChanged(event.getWorld(), event.getGameRule(), limited);
     }
 }

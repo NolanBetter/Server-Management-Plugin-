@@ -1,10 +1,14 @@
 package dev.nolanbetter.servermanagement.menu;
 
 import dev.nolanbetter.servermanagement.ServerManagement;
+import dev.nolanbetter.servermanagement.bedrock.BedrockMenu;
+import io.papermc.paper.event.player.PlayerClientLoadedWorldEvent;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -27,6 +31,7 @@ import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
@@ -34,9 +39,13 @@ import org.jspecify.annotations.Nullable;
 
 /** Opens and closes menus, and turns what the player presses into clicks and scrolling. */
 public final class MenuManager implements Listener {
+    private static final int WORLDS_TAB = 1;
+
     private final ServerManagement plugin;
     private final Map<UUID, MenuSession> sessions = new HashMap<>();
-    private final Menu management, worlds;
+    private final Menu management, home;
+    /** Players whose game is still loading after they joined. */
+    private final Set<UUID> joining = new HashSet<>();
 
     public MenuManager(ServerManagement plugin) {
         this.plugin = plugin;
@@ -46,7 +55,8 @@ public final class MenuManager implements Listener {
             new Menu.Tab("Worlds", () -> new WorldsPage(WorldsPage.Show.MANAGE)),
             new Menu.Tab("Activity", ActivityPage::new),
             new Menu.Tab("Settings", () -> new SettingsPage(true))));
-        worlds = new Menu(player -> true, player -> plugin.worlds().available() ? "In " + plugin.worlds().of(player.getWorld()).title : "Online", List.of(
+        home = new Menu(player -> true, player -> "In " + plugin.worlds().of(player.getWorld()).title, List.of(
+            new Menu.Tab("Home", HomePage::new),
             new Menu.Tab("Worlds", () -> new WorldsPage(WorldsPage.Show.ALL)),
             new Menu.Tab("My Worlds", () -> new WorldsPage(WorldsPage.Show.MINE)),
             new Menu.Tab("Settings", () -> new SettingsPage(false))));
@@ -57,17 +67,26 @@ public final class MenuManager implements Listener {
         }, 1, 1);
     }
 
-    /** The /sm menu. Only for owners. */
+    /** The /admin menu. Only for owners. */
     public void openManagement(Player player) {
-        if (plugin.rules().isOwner(player.getUniqueId())) open(player, management);
+        if (plugin.rules().isOwner(player.getUniqueId())) open(player, management, 0);
     }
 
-    /** The /worlds menu, for everybody. */
+    /** The /menu home page, for everybody. */
+    public void openHome(Player player) {
+        open(player, home, 0);
+    }
+
+    /** The worlds tab of that same menu. */
     public void openWorlds(Player player) {
-        open(player, worlds);
+        open(player, home, WORLDS_TAB);
     }
 
-    private void open(Player player, Menu menu) {
+    public boolean isOpen(Player player) {
+        return sessions.containsKey(player.getUniqueId());
+    }
+
+    private void open(Player player, Menu menu, int tab) {
         if (sessions.containsKey(player.getUniqueId())) {
             close(player);
             return;
@@ -82,7 +101,30 @@ public final class MenuManager implements Listener {
             player.sendMessage(Component.text("Another plugin stopped the menu from opening here. You can still use /sm help.", NamedTextColor.RED));
             return;
         }
+        if (tab != 0) session.openTab(tab);
         sessions.put(player.getUniqueId(), session);
+    }
+
+    // ---- opening it for everybody who joins ----
+
+    @EventHandler
+    void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        if (!plugin.getConfig().getBoolean("menu.open-on-join", true) || !ClientView.isRealPlayer(player)) return;
+        joining.add(player.getUniqueId());
+        // In case their game never says it is done loading.
+        Bukkit.getScheduler().runTaskLater(plugin, () -> welcome(player), 200);
+    }
+
+    @EventHandler
+    void onLoaded(PlayerClientLoadedWorldEvent event) {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> welcome(event.getPlayer()), 5);
+    }
+
+    private void welcome(Player player) {
+        if (!player.isOnline() || player.isDead() || !joining.remove(player.getUniqueId()) || isOpen(player)) return;
+        if (plugin.isBedrock(player)) new BedrockMenu(plugin, plugin.bedrock()).home(player);
+        else openHome(player);
     }
 
     public void close(Player player) {
@@ -213,6 +255,7 @@ public final class MenuManager implements Listener {
 
     @EventHandler(priority = EventPriority.LOWEST)
     void onQuit(PlayerQuitEvent event) {
+        joining.remove(event.getPlayer().getUniqueId());
         end(event.getPlayer(), false);
     }
 }

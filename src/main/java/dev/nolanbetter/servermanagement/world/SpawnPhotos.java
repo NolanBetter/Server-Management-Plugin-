@@ -78,6 +78,16 @@ public final class SpawnPhotos {
         if (file(info).delete()) plugin.getLogger().fine("Removed the photo of " + info.title);
     }
 
+    /** For a copied world, which looks the same. */
+    void copy(WorldInfo from, WorldInfo to) {
+        try {
+            if (file(from).isFile()) java.nio.file.Files.copy(file(from).toPath(), file(to).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            plugin.getLogger().warning("Could not copy the photo of " + from.title + ": " + e.getMessage());
+        }
+        images.remove(to.name);
+    }
+
     /** Loads the chunks around the spawn, then draws the picture without holding up the server. */
     void take(WorldInfo info, Location spawn) {
         if (!busy.add(info.name)) return;

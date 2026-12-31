@@ -6,7 +6,9 @@ public enum Role {
     LOOK("Look"),
     BUILD("Build"),
     /** Also TNT, spawn eggs and spawning mobs. */
-    EVERYTHING("Everything");
+    EVERYTHING("Everything"),
+    /** A second manager: also commands, settings, and inviting and banning players. */
+    OP("Op");
 
     public final String title;
 

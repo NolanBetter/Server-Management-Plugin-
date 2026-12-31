@@ -38,7 +38,7 @@ final class WorldPlayersPage implements Page {
             if (!person.id().equals(info.creator.id())) setRole(session, person, info.others == Role.EVERYTHING ? Role.EVERYTHING : Role.BUILD);
         }));
         ui.rectangle(3, 42, 78, 556, 1, Ui.LINE);
-        ui.text(4, 48, 84, 0.75f, Align.LEFT, "Look: walk around.  Build: change blocks.  Everything: also TNT and mobs.  Banned: can't join.", Ui.DIM);
+        ui.text(4, 48, 84, 0.75f, Align.LEFT, "Look: walk around.  Build: change blocks.  Everything: also TNT and mobs.  Op: manage this world.  Banned: can't join.", Ui.DIM);
 
         List<Person> people = people(worlds);
         if (people.isEmpty()) ui.text(4, 320, 190, 1, Align.CENTER, "Nobody is invited yet.", Ui.DIM);
@@ -49,19 +49,25 @@ final class WorldPlayersPage implements Page {
             boolean here = online != null && worlds.of(online.getWorld()) == info;
             ui.text(4, 74, y + 3, FontWidth.fit(person.name(), 105), Ui.WHITE);
             ui.text(4, 74, y + 13, 0.75f, Align.LEFT, here ? "Here now" : online != null ? "Online" : "Offline", here ? Ui.GOOD : Ui.DIM);
-            if (here) ui.button(186, y + 2.5f, 72, 16, "Send Home", () -> worlds.sendHome(online, "You were sent back from " + info.title + "."));
+            if (here) ui.button(182, y + 2.5f, 40, 16, "Kick", () -> worlds.sendHome(online, "You were kicked from " + info.title + "."));
             Member member = info.members.get(person.id());
-            float x = 266;
+            // Only the creator picks ops, so they can't throw each other out.
+            if (member != null && member.role() == Role.OP && !worlds.ownsWorld(session.player, info)) {
+                ui.text(4, 580, y + 7, 1, Align.RIGHT, "Op, picked by the creator", Ui.DIM);
+                return;
+            }
+            float x = 228;
             for (Role role : Role.values()) {
                 // Banned last, away from the friendly ones.
                 Role shown = Role.values()[(role.ordinal() + 1) % Role.values().length];
+                if (shown == Role.OP && !worlds.ownsWorld(session.player, info)) continue;
                 boolean current = member != null && member.role() == shown;
-                float width = shown == Role.EVERYTHING ? 68 : 52;
+                float width = shown == Role.EVERYTHING ? 66 : shown == Role.OP ? 32 : 48;
                 ui.button(x, y + 2.5f, width, 16, shown.title, !current ? Ui.DIM : shown == Role.BANNED ? Ui.BAD : Ui.GOOD, current,
                     () -> setRole(session, person, shown));
                 x += width + 2;
             }
-            if (member != null) ui.button(x + 4, y + 2.5f, 48, 16, "Remove", () -> {
+            if (member != null) ui.button(x + 8, y + 2.5f, 48, 16, "Remove", () -> {
                 info.members.remove(person.id());
                 worlds.changed(info);
                 worlds.checkVisitors(info);
@@ -81,7 +87,7 @@ final class WorldPlayersPage implements Page {
         Map<UUID, Person> people = new LinkedHashMap<>();
         info.members.forEach((id, member) -> people.put(id, new Person(id, member.name())));
         for (Player player : worlds.playersIn(info)) people.putIfAbsent(player.getUniqueId(), new Person(player.getUniqueId(), player.getName()));
-        people.keySet().removeIf(id -> worlds.role(id, info) == Role.EVERYTHING && !info.members.containsKey(id) && info.others != Role.EVERYTHING);
+        people.keySet().removeIf(id -> worlds.role(id, info) == Role.OP && !info.members.containsKey(id)); // the server owner
         people.remove(info.creator.id());
         return new ArrayList<>(people.values());
     }

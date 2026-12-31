@@ -72,6 +72,7 @@ public final class MenuSession {
 
         Location eye = player.getEyeLocation();
         eye.setPitch(0);
+        eye.setYaw(wholeStep(eye.getYaw()));
         seat = spawnSeat();
         camera = spawnCamera(eye);
         clickCatcher = eye.getWorld().spawn(eye.clone().subtract(0, 1, 0), Interaction.class, box -> {
@@ -108,6 +109,7 @@ public final class MenuSession {
     private Entity spawnCamera(Location eye) {
         Location feet = start.clone();
         feet.setPitch(0);
+        feet.setYaw(wholeStep(feet.getYaw()));
         // Player-shaped, so the view stays at eye height and doesn't dip when the menu opens and closes.
         Mannequin body = feet.getWorld().spawn(feet, Mannequin.class, person -> {
             hide(person);
@@ -116,6 +118,11 @@ public final class MenuSession {
             person.setImmovable(true);
         });
         return body.isValid() ? body : eye.getWorld().spawn(eye, TextDisplay.class, MenuSession::hide);
+    }
+
+    /** Directions are sent in 256 steps. Starting on one keeps the camera and the menu exactly in line. */
+    private static float wholeStep(float yaw) {
+        return Math.round(yaw * 256 / 360) * 360 / 256f;
     }
 
     /** Only the player with the menu gets to know about these entities, and they are never saved. */

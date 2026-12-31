@@ -1,11 +1,11 @@
 package dev.nolanbetter.servermanagement;
 
+import dev.nolanbetter.servermanagement.world.WorldInfo;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Bukkit;
-import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.command.BlockCommandSender;
 import org.bukkit.command.Command;
@@ -28,6 +28,10 @@ final class CommandGuard implements Listener {
         this.plugin = plugin;
         this.rules = plugin.rules();
         this.scanner = new CommandScanner(rules::commands, CommandGuard::allNames);
+    }
+
+    CommandScanner scanner() {
+        return scanner;
     }
 
     private static Set<String> allNames(String label) {
@@ -53,8 +57,11 @@ final class CommandGuard implements Listener {
 
     private void checkPlayerCommand(PlayerCommandPreprocessEvent event) {
         Player player = event.getPlayer();
-        World world = CommandScanner.reachesOtherWorlds(event.getMessage()) ? null : player.getWorld();
-        Feature blocked = scanner.findBlocked(event.getMessage(), feature -> rules.allowed(player.getUniqueId(), feature, world));
+        WorldInfo here = plugin.worlds().of(player.getWorld());
+        // Commands can't reach out of a world, so what counts is the world the player is in.
+        Feature blocked = scanner.findBlocked(event.getMessage(), feature -> rules.allowed(player, feature)
+            // Attributes go back to normal when somebody leaves, so in their own world they can play with them.
+            || feature == Feature.ATTRIBUTES && here.isFriendWorld() && plugin.worlds().mayCheat(player, here));
         if (blocked == null) return;
         event.setCancelled(true);
         plugin.deny(player, blocked, "tried " + event.getMessage());
@@ -64,13 +71,16 @@ final class CommandGuard implements Listener {
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     void onAllowedPlayerCommand(PlayerCommandPreprocessEvent event) {
         if (rules.allowed(event.getPlayer(), Feature.OP)) plugin.opGuard().trustThisTick();
+        if (rules.isOwner(event.getPlayer().getUniqueId())) plugin.trustTeleports();
     }
 
     /** Hides blocked commands from tab completion. */
     @EventHandler
     void onCommandList(PlayerCommandSendEvent event) {
         Player player = event.getPlayer();
-        event.getCommands().removeIf(label -> scanner.isHidden(label, feature -> rules.allowed(player, feature)));
+        WorldInfo here = plugin.worlds().of(player.getWorld());
+        boolean attributes = here.isFriendWorld() && plugin.worlds().mayCheat(player, here);
+        event.getCommands().removeIf(label -> scanner.isHidden(label, feature -> rules.allowed(player, feature) || feature == Feature.ATTRIBUTES && attributes));
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -93,7 +103,10 @@ final class CommandGuard implements Listener {
                         + " tried to run /" + event.getCommand());
                 }
             }
-            default -> plugin.opGuard().trustThisTick(); // console or RCON
+            default -> { // console or RCON
+                plugin.opGuard().trustThisTick();
+                plugin.trustTeleports();
+            }
         }
     }
 

@@ -47,20 +47,25 @@ final class CreateWorldPage implements Page {
 
         x = 421;
         ui.heading(4, x, 87, "Settings");
-        ui.button(x, 103, WIDTH, 17, "Game Mode: " + Pages.nice(settings.gameMode), () -> settings.gameMode = Pages.nextGameMode(settings.gameMode));
-        ui.button(x, 124, WIDTH, 17, "Difficulty: " + Pages.nice(settings.difficulty), () -> settings.difficulty = Pages.next(settings.difficulty));
+        ui.button(x, 103, WIDTH, 17, "Game Mode: " + Pages.nice(settings.gameMode), () -> plan.setGameMode(Pages.nextGameMode(settings.gameMode)));
+        toggle(ui, x, 124, "Cheats", settings.cheats, () -> plan.setCheats(!settings.cheats));
+        toggle(ui, x, 145, "Own Inventory", settings.ownInventory, () -> settings.ownInventory = !settings.ownInventory);
+        ui.button(x, 166, WIDTH, 17, "Difficulty: " + Pages.nice(settings.difficulty), () -> settings.difficulty = Pages.next(settings.difficulty));
         if (plan.kind != WorldKind.NETHER && plan.kind != WorldKind.END) {
-            ui.button(x, 145, WIDTH, 17, "Own Nether And End: " + (settings.portals ? "ON" : "OFF"), settings.portals ? Ui.GOOD : Ui.WHITE, false,
-                () -> settings.portals = !settings.portals);
+            toggle(ui, x, 187, "Own Nether And End", settings.portals, () -> settings.portals = !settings.portals);
         }
-        ui.text(4, x, 171, "Who can join", Ui.DIM);
-        ui.button(x, 182, WIDTH, 17, settings.join.title, () -> settings.join = Pages.next(settings.join));
-        ui.text(4, x, 207, "What they can do", Ui.DIM);
-        ui.button(x, 218, WIDTH, 17, settings.others.title, () -> settings.others = Pages.nextRole(settings.others));
+        ui.button(x, 208, WIDTH, 17, "Join: " + settings.join.title, () -> settings.join = Pages.next(settings.join));
+        ui.button(x, 229, WIDTH, 17, "Visitors Can: " + settings.others.title, () -> settings.others = Pages.nextRole(settings.others));
 
-        ui.text(4, x, 276, 0.75f, Align.LEFT, "You can change all of this later,", Ui.DIM);
-        ui.text(4, x, 285, 0.75f, Align.LEFT, "except the type and seed.", Ui.DIM);
+        ui.text(4, x, 253, 0.75f, Align.LEFT, settings.ownInventory ? "Everyone starts with nothing here," : "Items are the same as in the main world.", Ui.DIM);
+        ui.text(4, x, 262, 0.75f, Align.LEFT, settings.ownInventory ? "and OP items are allowed." : "OP items only work with Own Inventory on.", Ui.DIM);
+        ui.text(4, x, 276, 0.75f, Align.LEFT, "You can change all of this and the game", Ui.DIM);
+        ui.text(4, x, 285, 0.75f, Align.LEFT, "rules later, except the type.", Ui.DIM);
         ui.button(x, 296, WIDTH, 19, working ? "Making It..." : "Create World", Ui.GOOD, false, () -> create(session));
+    }
+
+    private static void toggle(Ui ui, float x, float y, String label, boolean on, Runnable change) {
+        ui.button(x, y, WIDTH, 17, label + ": " + (on ? "ON" : "OFF"), on ? Ui.GOOD : Ui.WHITE, false, change);
     }
 
     private static void field(Ui ui, float x, float y, String text, boolean empty, Runnable click) {
@@ -91,7 +96,7 @@ final class CreateWorldPage implements Page {
 
     private void finish(MenuSession session, Outcome outcome) {
         if (session.isClosed()) {
-            if (session.player.isOnline()) session.player.sendMessage(outcome.ok() ? Text.good(outcome.message() + " Find it in /worlds.") : Text.bad(outcome.message()));
+            if (session.player.isOnline()) session.player.sendMessage(outcome.ok() ? Text.good(outcome.message() + " Find it in /menu.") : Text.bad(outcome.message()));
             return;
         }
         WorldInfo made = outcome.ok() ? session.plugin.worlds().byTitle(plan.title.strip()) : null;

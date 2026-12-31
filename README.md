@@ -1,6 +1,10 @@
 # ServerManagement
 
-A Paper 26.2 plugin that keeps the dangerous stuff to the owner, with one menu to change who can do what. Friends can also make their own worlds with `/worlds`.
+A Paper 26.2 plugin that keeps the dangerous stuff to the owner, and gives every friend worlds of their own that work like little servers inside the server. No Velocity or Multiverse needed.
+
+- `/admin` (or `/sm`): the owner's menu, to choose who can do what.
+- `/menu`: the home page for everybody. It opens by itself when somebody joins.
+- `/worlds` (or `/world`): the worlds part of that menu.
 
 ![The rules page of the menu](docs/menu.png)
 
@@ -18,21 +22,20 @@ Each one is set to **Only You** or **Everyone**, and you can allow or block sing
 | Spawn Eggs | `eggs` | Having or using any spawn egg |
 | Ban & Kick | `bankick` | `/ban`, `/kick`, `/pardon` and the versions from other plugins |
 | Give OP | `op` | `/op`, `/deop`, LuckPerms commands |
-| Server Control | `server` | `/stop`, `/reload`, `/whitelist`, `/sudo`, plugin managers |
+| Server Control | `server` | `/stop`, `/reload`, `/whitelist`, plugin managers, and `/gamerule`, `/difficulty` and `/worldborder` in the main worlds |
 
 Commands hidden inside `/execute` are caught too. If someone still gets op some other way, it is removed within a second.
 
 ## Install
 
 1. Put [ServerManagement.jar](https://github.com/NolanBetter/Server-Management-Plugin-/releases/latest/download/ServerManagement.jar) in the `plugins` folder and restart.
-2. Join as the owner and type `/sm`.
+2. Join as the owner and type `/admin`.
 
 The owner is `Funnyfam14`. Change that from console with `sm owner add <name>` and `sm owner remove <name>`.
 
-Optional plugins it works with:
+Coming from Multiverse-Core? Leave its folder where it is for the first start. The worlds in it are taken over with their name, spawn and settings, and Multiverse is turned off. After that you can delete its jar.
 
-- [Multiverse-Core](https://modrinth.com/plugin/multiverse-core) 5.9 or newer, for `/worlds`.
-- [Geyser and Floodgate](https://geysermc.org), for Bedrock players. See [Bedrock players](#bedrock-players).
+It also works with [Geyser and Floodgate](https://geysermc.org), see [Bedrock players](#bedrock-players).
 
 Good to know:
 
@@ -43,39 +46,48 @@ Good to know:
 
 ## The menu
 
-`/sm` opens it, and only the owner can. Move the mouse and click. Esc goes back a page, and closes the menu on the first page. E, Shift or taking damage closes it from anywhere.
+![The home page](docs/home.png)
 
-Fight Bots and other fake players aren't counted as online. TNT carts from Fight Bots are blocked like everybody else's, unless you turn on Settings > Fight Bots Use TNT.
+The home page shows everybody's last played worlds, your news, their stats, who is online and where, and which worlds are popular right now. Write the news in `/admin` > Settings or with `sm news <text>`.
+
+Move the mouse and click. Esc goes back a page, and closes the menu on the first page. E, Shift or taking damage closes it from anywhere.
+
+Fight Bots and other fake players aren't counted as online and aren't on the Tab list. TNT carts from Fight Bots are blocked like everybody else's, unless you turn on Settings > Fight Bots Use TNT.
 
 ## Worlds
 
 ![The worlds menu](docs/worlds.png)
 
-`/worlds` is for everybody. It shows the Overworld, Nether and End first, then every other world with a photo of its spawn. Click Join to go there.
+Everybody can make up to 5 worlds with a name, a seed and a type (normal, flat, empty, amplified, large biomes, Nether or End). Each one has its own Nether and End, game rules, time and weather. Its creator chooses:
 
-Friends can make their own worlds with a name, a seed and a type (normal, flat, empty, amplified, large biomes, Nether or End). For each world its creator chooses:
+- **who can join**: everyone, invited players or nobody else, and how many at once
+- **what visitors can do**: Look (walk around), Build, or Everything (also TNT and spawning mobs)
+- **ops**: a second manager who can use commands, change settings, and invite, kick and ban players there. Only the creator can pick ops and copy, reset or delete the world.
+- **cheats**: lets the creator and ops use commands like `/give`, `/time`, `/gamerule`, `/summon` and `/tp`. On for new creative worlds and off for survival ones, like in singleplayer. Commands never reach out of the world: `/kill @e` only looks in there, and players in other worlds can't be named.
+- **own inventory**: items, ender chest, XP, health and hunger are separate from the main world. It starts empty, and OP items and boosted attributes are only allowed with this on. Everything is put away when somebody leaves and given back when they return.
+- **chat**: shared with all worlds or only for this one
+- every game rule, game mode, difficulty, time, weather, PvP and more
 
-- who can join: everyone, invited players or nobody else
-- what visitors can do: **Look** (walk around), **Build**, or **Everything** (also TNT and spawning mobs)
-- the game mode people get when they join, difficulty, time, weather, PvP, mobs and keeping items on death
-- whether it has its own Nether and End
-- single players: invite them, give them another role, or ban them from the world
+Coming back to a world puts people where they were, in the game mode they had. The main Overworld is different: it always starts at its spawn in survival, also when joining the server.
 
-In their own world friends can use TNT, spawn eggs and `/summon`. All other rules, such as command blocks and hacked items, stay the same everywhere. Spawn eggs are taken away when they come back.
+**Game mode.** Everybody can switch with F3 + F4 or `/gamemode` in the main worlds. In a friend's world the creator and ops can if it is creative or has cheats on, and they can open it to everyone.
 
-The owner can join and manage every world under `/sm` > Worlds, and choose there whether friends can make worlds, how many each, and how big they are.
+**Teleporting.** `/tp` and the spectator hotbar only work between players in the same world. When the owner teleports to somebody in another world, he arrives as a spectator, and that visit isn't remembered.
+
+The owner can join and manage every world under `/admin` > Worlds, and choose there whether friends can make worlds, how many each, and how big they are.
 
 Good to know:
 
-- Items are shared between all worlds. Things from a creative world can be brought home.
-- Whoever leaves the server in another world starts at the main spawn next time.
-- Friends' worlds are unloaded after 5 empty minutes and load again when somebody joins.
+- Without own inventory a world shares items with the main world, so things from a creative world can be brought home.
+- Potion effects and beds are always separate per world, and changes from `/attribute` are undone when somebody leaves.
+- Friends' worlds are unloaded after 2 empty minutes and load again when somebody joins. Worlds with bots in them stay awake, and are loaded at the start so the bots come back to them.
+- Some game rules have a highest value in friends' worlds, such as 100 for `random_tick_speed`, because all worlds share one server.
 
 ## Bedrock players
 
 They are in the online, OP, whitelist and banned lists with the prefix from Floodgate's config, such as `Bedrock-`. You can also add them by name before they ever joined, like `sm whitelist add Bedrock-Steve`.
 
-The floating menu doesn't show on Bedrock, so `/worlds` opens as Bedrock's own kind of menu there, without photos.
+The floating menu doesn't show on Bedrock, so `/menu` and `/worlds` open as Bedrock's own kind of menu there, without photos.
 
 Floodgate cuts names to 16 letters including the prefix. With `Bedrock-` only the first 8 letters of a gamertag are left, so two long gamertags can look the same. A shorter prefix helps.
 
@@ -99,7 +111,11 @@ sm whitelist add|remove <player>
 sm world list                                 every world and who made it
 sm world access <world> everyone|invited|nobody
 sm world give <world> <player>                change who manages it
+sm world op|deop <world> <player>             a second manager for one world
+sm world set <world> mode|cheats|inventory|chat|visitors|players <value>
+sm world reset <world> confirm [seed]         make it again from nothing
 sm world delete <world> confirm               gone forever
+sm news <text>                                shown on the home page, \n starts a new line
 sm log [lines]                                what was blocked or changed
 sm update                                     get the newest version now
 sm reload                                     read config.yml again
@@ -108,7 +124,7 @@ sm owner list|add|remove [name]               console only
 
 World names with spaces need quotes: `sm world give "Big Hills" Bob`.
 
-Everybody can use `/worlds`, `/worlds list` and `/worlds join <world>`.
+Everybody can use `/menu`, `/worlds`, `/worlds list` and `/worlds join <world>`.
 
 ## Updates
 

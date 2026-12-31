@@ -8,14 +8,12 @@ val minecraft = providers.gradleProperty("minecraft").get()
 repositories {
     maven("https://repo.papermc.io/repository/maven-public/")
     mavenCentral()
-    maven("https://repo.onarandombox.com/multiverse-releases")
     maven("https://repo.opencollab.dev/main/")
 }
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:26.2.build.135-stable")
     compileOnly("io.netty:netty-transport:4.2.15.Final") // part of the server already
-    compileOnly("org.mvplugins.multiverse.core:multiverse-core:5.9.0") { isTransitive = false }
     compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT") { isTransitive = false }
     compileOnly("org.geysermc.cumulus:cumulus:1.1.2") { isTransitive = false }
     testImplementation("io.papermc.paper:paper-api:26.2.build.135-stable")

@@ -2,6 +2,8 @@ package dev.nolanbetter.servermanagement;
 
 import dev.nolanbetter.servermanagement.bedrock.Bedrock;
 import dev.nolanbetter.servermanagement.menu.MenuManager;
+import dev.nolanbetter.servermanagement.world.Powers;
+import dev.nolanbetter.servermanagement.world.WorldPresence;
 import dev.nolanbetter.servermanagement.world.WorldService;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.util.HashMap;
@@ -33,6 +35,8 @@ public final class ServerManagement extends JavaPlugin implements Listener {
     private Restarter restarter;
     private MenuManager menu;
     private WorldService worlds;
+    private Powers powers;
+    private int trustedTick = -1;
     private @Nullable Bedrock bedrock;
     private final Map<String, Long> lastAlerts = new HashMap<>();
 
@@ -53,21 +57,29 @@ public final class ServerManagement extends JavaPlugin implements Listener {
 
         var plugins = getServer().getPluginManager();
         plugins.registerEvents(this, this);
-        plugins.registerEvents(new CommandGuard(this), this);
+        CommandGuard commands = new CommandGuard(this);
+        plugins.registerEvents(commands, this);
+        powers = new Powers(this, commands.scanner());
+        plugins.registerEvents(powers, this);
+        WorldPresence presence = new WorldPresence(this);
+        plugins.registerEvents(presence, this);
         plugins.registerEvents(new BlockGuard(this), this);
         plugins.registerEvents(itemGuard, this);
         plugins.registerEvents(menu, this);
         plugins.registerEvents(restarter, this);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             new ManagementCommand(this).register(event.registrar());
-            new WorldsCommand(this).register(event.registrar());
+            new MenuCommands(this).register(event.registrar());
         });
 
         worlds.start();
+        presence.start();
         opGuard.start();
         itemGuard.start();
         updater.start();
         restarter.start();
+
+        Bukkit.getScheduler().runTask(this, this::replaceMultiverse);
 
         if (!Bukkit.getServerConfig().isProxyOnlineMode()) {
             getLogger().warning("This server is in offline (cracked) mode, so anyone can join as \"" + rules.ownerLabel()
@@ -78,6 +90,7 @@ public final class ServerManagement extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         if (menu != null) menu.closeAll();
+        if (worlds != null) worlds.stop();
         if (updater != null) updater.stop();
         if (restarter != null) restarter.stop();
     }
@@ -134,11 +147,14 @@ public final class ServerManagement extends JavaPlugin implements Listener {
         if (rules.isOwner(player.getUniqueId()) && updater.waitingVersion() != null) {
             player.sendMessage(Text.good("ServerManagement " + updater.waitingVersion() + " is downloaded. It switches on at the next restart."));
         }
+        if (rules.isOwner(player.getUniqueId()) && Bukkit.getPluginManager().getPlugin("Multiverse-Core") != null) {
+            player.sendMessage(Text.info("Multiverse isn't needed anymore, so it is turned off. Its worlds are in /worlds now. You can delete the Multiverse-Core jar."));
+        }
     }
 
     /** Applies a change right away: tab completion, and items people are already holding. */
     public void rulesChanged() {
-        for (Player player : Bukkit.getOnlinePlayers()) player.updateCommands();
+        for (Player player : Bukkit.getOnlinePlayers()) powers.refresh(player);
         itemGuard.checkEveryone();
     }
 
@@ -146,6 +162,34 @@ public final class ServerManagement extends JavaPlugin implements Listener {
         rules.load();
         for (Player player : Bukkit.getOnlinePlayers()) rules.linkOwner(player);
         rulesChanged();
+    }
+
+    /** What the owner wrote for the home page, possibly on several lines. */
+    public String news() {
+        return getConfig().getString("news", "");
+    }
+
+    public void setNews(String news, String by) {
+        getConfig().set("news", news);
+        saveConfig();
+        activity.add(by, news.isEmpty() ? "removed the news" : "wrote new news", false);
+    }
+
+    /** Multiverse would fight over game modes, portals and spawns, so it is switched off after its worlds were taken over. */
+    private void replaceMultiverse() {
+        var multiverse = Bukkit.getPluginManager().getPlugin("Multiverse-Core");
+        if (multiverse == null || !multiverse.isEnabled()) return;
+        getLogger().info("Turning off Multiverse-Core, because this plugin takes care of the worlds now. You can delete its jar.");
+        Bukkit.getPluginManager().disablePlugin(multiverse);
+    }
+
+    /** The owner or console is running a command, so a teleport during this tick may go to another world. */
+    void trustTeleports() {
+        trustedTick = Bukkit.getCurrentTick();
+    }
+
+    public boolean isTrustedTeleport() {
+        return trustedTick == Bukkit.getCurrentTick();
     }
 
     // ---- telling people about blocked things ----

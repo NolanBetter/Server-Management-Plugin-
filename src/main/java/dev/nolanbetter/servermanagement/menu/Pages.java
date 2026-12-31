@@ -6,6 +6,7 @@ import dev.nolanbetter.servermanagement.PlayerService.Person;
 import dev.nolanbetter.servermanagement.Rules;
 import dev.nolanbetter.servermanagement.Rules.Access;
 import dev.nolanbetter.servermanagement.world.Role;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import org.bukkit.GameMode;
@@ -40,6 +41,36 @@ final class Pages {
             case BUILD -> Role.EVERYTHING;
             default -> Role.LOOK;
         };
+    }
+
+    /** What a role lets somebody do, in a few words. */
+    static String describe(Role role) {
+        return switch (role) {
+            case BANNED -> "Nothing";
+            case LOOK -> "Look around";
+            case BUILD -> "Build";
+            case EVERYTHING -> "Everything";
+            case OP -> "Manage it";
+        };
+    }
+
+    /** Cuts text into lines that fit, at spaces. */
+    static List<String> wrap(String text, float width) {
+        List<String> lines = new ArrayList<>();
+        for (String paragraph : text.split("\\R", -1)) {
+            StringBuilder line = new StringBuilder();
+            for (String word : paragraph.split(" ")) {
+                String longer = line.isEmpty() ? word : line + " " + word;
+                if (FontWidth.of(longer) <= width || line.isEmpty()) {
+                    line = new StringBuilder(longer);
+                } else {
+                    lines.add(line.toString());
+                    line = new StringBuilder(word);
+                }
+            }
+            lines.add(line.toString());
+        }
+        return lines;
     }
 
     static void logged(MenuSession session, String what) {

@@ -1,5 +1,7 @@
 package dev.nolanbetter.servermanagement;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Function;
@@ -44,10 +46,17 @@ public final class CommandScanner {
         return null;
     }
 
-    /** Commands like /execute can reach other worlds than the one the player is in. */
-    public static boolean reachesOtherWorlds(String commandLine) {
+    /** The command itself and any others it carries, such as "execute" and "kill" for "/execute as Bob run kill @s". */
+    public static List<String> labels(String commandLine) {
         String line = commandLine.strip().toLowerCase(Locale.ROOT);
-        return CARRIES_COMMAND.contains(plainName(line.split("\\s+", 2)[0]));
+        if (line.startsWith("/")) line = line.substring(1).stripLeading();
+        String[] words = line.split("\\s+");
+        List<String> labels = new ArrayList<>(List.of(words[0]));
+        if (!CARRIES_COMMAND.contains(plainName(words[0]))) return labels;
+        for (int i = 1; i < words.length - 1; i++) {
+            if (words[i].equals("run")) labels.add(words[i + 1]);
+        }
+        return labels;
     }
 
     /** Whether the command itself, whatever its arguments, is behind a rule the player doesn't pass. */
@@ -81,7 +90,8 @@ public final class CommandScanner {
         return names.stream().anyMatch(behindRule::contains);
     }
 
-    private Set<String> names(String label) {
+    /** Every name of a command, without the plugin in front. */
+    public Set<String> names(String label) {
         Set<String> names = new java.util.HashSet<>(aliases.apply(label));
         names.add(plainName(label));
         return names;

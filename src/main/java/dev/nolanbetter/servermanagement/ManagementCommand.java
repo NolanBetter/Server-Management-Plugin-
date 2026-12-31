@@ -13,6 +13,7 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import dev.nolanbetter.servermanagement.PlayerService.Outcome;
 import dev.nolanbetter.servermanagement.PlayerService.Person;
 import dev.nolanbetter.servermanagement.Rules.Access;
+import dev.nolanbetter.servermanagement.world.Role;
 import dev.nolanbetter.servermanagement.world.WorldInfo;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
@@ -28,6 +29,7 @@ import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
+import org.bukkit.GameMode;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.ConsoleCommandSender;
@@ -112,6 +114,26 @@ final class ManagementCommand {
                 WorldInfo info = world(context);
                 return info == null ? 0 : act(context, person -> plugin.worlds().give(info, person, by(sender(context))));
             }))))
+            .then(literal("reset").then(worldArgument().then(literal("confirm")
+                .executes(context -> resetWorld(context, null))
+                .then(argument("seed", StringArgumentType.greedyString()).executes(context -> resetWorld(context, text(context, "seed")))))))
+            .then(literal("set").then(worldArgument()
+                .then(literal("mode").then(literal("survival").executes(set(info -> info.gameMode = GameMode.SURVIVAL)))
+                    .then(literal("creative").executes(set(info -> info.gameMode = GameMode.CREATIVE)))
+                    .then(literal("adventure").executes(set(info -> info.gameMode = GameMode.ADVENTURE))))
+                .then(literal("cheats").then(literal("on").executes(set(info -> info.cheats = true)))
+                    .then(literal("off").executes(set(info -> info.cheats = false))))
+                .then(literal("inventory").then(literal("own").executes(set(info -> info.ownInventory = true)))
+                    .then(literal("shared").executes(set(info -> info.ownInventory = false))))
+                .then(literal("chat").then(literal("own").executes(set(info -> info.ownChat = true)))
+                    .then(literal("shared").executes(set(info -> info.ownChat = false))))
+                .then(literal("visitors").then(literal("look").executes(set(info -> info.others = Role.LOOK)))
+                    .then(literal("build").executes(set(info -> info.others = Role.BUILD)))
+                    .then(literal("everything").executes(set(info -> info.others = Role.EVERYTHING))))
+                .then(literal("players").then(argument("most", IntegerArgumentType.integer(0, 1000)).executes(context ->
+                    set(info -> info.maxPlayers = IntegerArgumentType.getInteger(context, "most")).run(context))))))
+            .then(literal("op").then(worldArgument().then(playerArgument(this::everyoneKnown).executes(context -> setWorldOp(context, true)))))
+            .then(literal("deop").then(worldArgument().then(playerArgument(this::everyoneKnown).executes(context -> setWorldOp(context, false)))))
             .then(literal("delete").then(worldArgument().then(literal("confirm").executes(context -> {
                 WorldInfo info = world(context);
                 if (info == null) return 0;
@@ -140,7 +162,13 @@ final class ManagementCommand {
             .then(literal("remove").then(argument("name", StringArgumentType.word())
                 .suggests(suggest(rules::ownerNames)).executes(context -> owner(context, false)))));
 
-        commands.register(root.build(), "Open the server management menu", List.of("servermanagement"));
+        root.then(literal("news").then(argument("text", StringArgumentType.greedyString()).executes(context -> {
+            plugin.setNews(text(context, "text").replace("\\n", "\n"), by(sender(context)));
+            sender(context).sendMessage(Text.good("Everybody sees this on the home page now."));
+            return Command.SINGLE_SUCCESS;
+        })));
+
+        commands.register(root.build(), "Open the server management menu", List.of("servermanagement", "admin"));
     }
 
     /** Checks the real sender, so "/execute as Funnyfam14 run sm" doesn't get a friend in. */
@@ -156,6 +184,42 @@ final class ManagementCommand {
     private void openMenu(CommandSender sender) {
         if (sender instanceof Player player && !plugin.isBedrock(player)) plugin.menu().openManagement(player);
         else help(sender);
+    }
+
+    private int resetWorld(CommandContext<CommandSourceStack> context, @org.jspecify.annotations.Nullable String seed) {
+        WorldInfo info = world(context);
+        if (info == null) return 0;
+        CommandSender sender = sender(context);
+        plugin.worlds().reset(null, by(sender), info, seed == null ? plugin.worlds().seed(info) : seed, outcome -> reply(sender, outcome));
+        return Command.SINGLE_SUCCESS;
+    }
+
+    private Command<CommandSourceStack> set(Consumer<WorldInfo> change) {
+        return context -> {
+            WorldInfo info = world(context);
+            if (info == null) return 0;
+            if (!info.isFriendWorld()) {
+                sender(context).sendMessage(Text.bad("The main worlds don't have that setting."));
+                return 0;
+            }
+            GameMode before = info.gameMode;
+            change.accept(info);
+            if (info.gameMode == before) plugin.worlds().changed(info);
+            else plugin.worlds().gameModeChanged(info);
+            sender(context).sendMessage(Text.good("Changed " + info.title + "."));
+            return Command.SINGLE_SUCCESS;
+        };
+    }
+
+    private int setWorldOp(CommandContext<CommandSourceStack> context, boolean op) {
+        WorldInfo info = world(context);
+        return info == null ? 0 : act(context, person -> {
+            if (!info.isFriendWorld()) return PlayerService.Outcome.bad("The main worlds use normal op.");
+            if (op) info.members.put(person.id(), new WorldInfo.Member(person.name(), Role.OP));
+            else info.members.remove(person.id());
+            plugin.worlds().changed(info);
+            return PlayerService.Outcome.good(person.name() + (op ? " is op in " : " isn't op anymore in ") + info.title + ".");
+        });
     }
 
     // ---- output ----
@@ -179,6 +243,10 @@ final class ManagementCommand {
             {"sm world access <world> everyone|invited|nobody", "who can join"},
             {"sm world give <world> <player>", "change who manages it"},
             {"sm world delete <world> confirm", "gone forever"},
+            {"sm world op|deop <world> <player>", "a second manager for one world"},
+            {"sm world set <world> <setting> <value>", "mode, cheats, inventory, chat, visitors, players"},
+            {"sm world reset <world> confirm [seed]", "make it again from nothing"},
+            {"sm news <text>", "shown on the home page, \\n starts a new line"},
             {"sm log [lines]", "what was blocked or changed"},
             {"sm update", "get the newest version now"},
             {"sm owner list|add|remove [name]", "console only"},
@@ -329,7 +397,6 @@ final class ManagementCommand {
     }
 
     private void listWorlds(CommandSender sender) {
-        if (!plugin.worlds().available()) sender.sendMessage(Text.bad("Worlds need the Multiverse-Core plugin."));
         for (WorldInfo info : plugin.worlds().list(sender instanceof Player player ? player : null)) {
             sender.sendMessage(Component.text(info.name, NamedTextColor.WHITE).append(Text.info("  " + info.title
                 + (info.isFriendWorld() ? ", by " + info.creator.name() : "") + ", join: " + info.join.name().toLowerCase(Locale.ROOT)

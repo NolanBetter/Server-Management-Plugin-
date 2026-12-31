@@ -34,14 +34,15 @@ final class WorldPage implements Page {
             ui.text(4, x + 22, y + 10, info.creator.name(), Ui.WHITE);
             y += 26;
         }
-        y = fact(ui, x, y, "Here now", String.valueOf(there.size()));
+        y = fact(ui, x, y, "Here now", info.maxPlayers > 0 ? there.size() + " of " + info.maxPlayers : String.valueOf(there.size()));
         if (!info.kind.isEmpty()) y = fact(ui, x, y, "Type", info.kind);
         if (info.isFriendWorld()) {
             y = fact(ui, x, y, "Game mode", Pages.nice(info.gameMode));
             y = fact(ui, x, y, "Difficulty", Pages.nice(info.difficulty));
-            y = fact(ui, x, y, "Nether and End", info.portals ? "Yes" : "No");
+            y = fact(ui, x, y, "Cheats", info.cheats ? "On" : "Off");
             Role role = worlds.role(session.player.getUniqueId(), info);
-            fact(ui, x, y, "You can", role == Role.LOOK ? "Look around" : role.title);
+            y = fact(ui, x, y, "Items", info.ownInventory ? "Only for this world" : "Same as main world");
+            fact(ui, x, y, "You can", Pages.describe(role));
         }
         if (!there.isEmpty()) {
             String names = String.join(", ", there.stream().map(Player::getName).toList());

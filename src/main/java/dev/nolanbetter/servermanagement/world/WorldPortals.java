@@ -83,7 +83,7 @@ final class WorldPortals implements Listener {
         if (from.getEnvironment() == Environment.THE_END) {
             // Leaving: from a world that is an End itself, or back up from the End below a friend's world.
             World to = from.getName().equals(info.name) ? from : openMain(info);
-            return to == null ? null : SafeSpot.near(to.getSpawnLocation());
+            return to == null ? null : SafeSpot.near(WorldService.spawn(to));
         }
         if (!info.portals || !from.getName().equals(info.name)) return null;
         World end = worlds.linkedWorld(info, Environment.THE_END);
@@ -93,7 +93,7 @@ final class WorldPortals implements Listener {
     private @Nullable World openMain(WorldInfo info) {
         try {
             return worlds.open(info);
-        } catch (Multiverse.Failed e) {
+        } catch (WorldFiles.Failed e) {
             plugin.getLogger().warning("Could not open " + info.name + ": " + e.getMessage());
             return null;
         }

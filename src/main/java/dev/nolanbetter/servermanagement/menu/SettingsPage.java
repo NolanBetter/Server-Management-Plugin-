@@ -25,9 +25,9 @@ final class SettingsPage implements Page {
             drawMenu(ui, session, 236);
             return;
         }
-        ui.panel(36, 50, 568, 212);
-        ui.rectangle(3, 227, 64, 1, 184, Ui.LINE);
-        ui.rectangle(3, 412, 64, 1, 184, Ui.LINE);
+        ui.panel(36, 50, 568, 236);
+        ui.rectangle(3, 227, 64, 1, 208, Ui.LINE);
+        ui.rectangle(3, 412, 64, 1, 208, Ui.LINE);
         drawGeneral(ui, session, 48);
         drawMenu(ui, session, 236);
         drawUpdates(ui, session, 421);
@@ -45,6 +45,9 @@ final class SettingsPage implements Page {
         toggle(ui, x, 176, "Fight Bots Use TNT", session.settings().getBoolean("bots-use-tnt", false), on -> set(session, "bots-use-tnt", on));
         ui.text(4, x, 202, 0.75f, Align.LEFT, "For bots with the Cart kit. Friends", Ui.DIM);
         ui.text(4, x, 211, 0.75f, Align.LEFT, "who can use /fb can use it too.", Ui.DIM);
+        ui.button(x, 228, WIDTH, 17, "Home Page News...", () -> Prompt.lines(session, "News on the home page", "Everybody sees this",
+            session.plugin.news(), text -> session.plugin.setNews(text, session.player.getName())));
+        toggle(ui, x, 250, "Menu Opens On Join", session.settings().getBoolean("menu.open-on-join", true), on -> set(session, "menu.open-on-join", on));
     }
 
     private static void drawMenu(Ui ui, MenuSession session, float x) {

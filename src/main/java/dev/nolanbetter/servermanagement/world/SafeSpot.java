@@ -42,6 +42,12 @@ final class SafeSpot {
         return stand(feet, wanted);
     }
 
+    /** Whether somebody standing here would be stuck in a wall. */
+    static boolean isInsideBlocks(Location spot) {
+        Block feet = spot.getBlock();
+        return !feet.isPassable() && feet.getBoundingBox().getMaxY() > spot.getY() + 0.01 || !feet.getRelative(BlockFace.UP).isPassable();
+    }
+
     private static @org.jspecify.annotations.Nullable Block column(World world, int x, int z) {
         if (world.getEnvironment() != Environment.NETHER) {
             Block top = world.getHighestBlockAt(x, z, HeightMap.MOTION_BLOCKING_NO_LEAVES).getRelative(BlockFace.UP);

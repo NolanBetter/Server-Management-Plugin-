@@ -70,4 +70,11 @@ class CommandScannerTest {
         assertNull(scanner.findBlocked("/setblock ~ ~ ~ tnt", feature -> feature == Feature.TNT));
         assertEquals(Feature.OP, scanner.findBlocked("/execute run op x", feature -> feature == Feature.TNT));
     }
+
+    @Test
+    void findsEveryCommandInsideAnother() {
+        assertEquals(java.util.List.of("execute", "execute", "return", "kill"),
+            CommandScanner.labels("/execute as @a run execute at @s run return run kill @s"));
+        assertEquals(java.util.List.of("minecraft:give"), CommandScanner.labels("/minecraft:give Bob run"));
+    }
 }

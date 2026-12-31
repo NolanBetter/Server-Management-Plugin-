@@ -34,11 +34,9 @@ public enum Feature {
     OP("op", "Give OP", "/op, /deop and permission plugins", "items", "item/command_block_minecart",
         Set.of("op", "deop", "lp", "luckperms", "perm", "perms", "permission", "permissions", "pex"),
         null),
-    SERVER("server", "Server Control", "/stop, /reload, /whitelist, /sudo, /mv and plugin managers", "items", "item/redstone",
+    SERVER("server", "Server Control", "/stop, /reload, /whitelist and game rules of the main worlds", "items", "item/redstone",
         Set.of("stop", "restart", "reload", "rl", "whitelist", "save-off", "setidletimeout", "datapack", "sudo",
-            "plugman", "plugmanx", "plugin-manager", "spigot", "paper", "debug", "perf", "jfr", "mv", "multiverse",
-            "mvcreate", "mvc", "mvdelete", "mvconfirm", "mvclone", "mvcl", "mvimport", "mvim", "mvremove", "mvregen", "mvload", "mvunload",
-            "mvmodify", "mvm", "mvconfig", "mvconf", "mvrule", "mvgamerule", "mvsetspawn", "mvss", "mvreload", "mvr"),
+            "plugman", "plugmanx", "plugin-manager", "spigot", "paper", "debug", "perf", "jfr", "tick"),
         null);
 
     public final String id;

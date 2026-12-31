@@ -7,6 +7,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.List;
 import org.bukkit.Material;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -53,6 +54,14 @@ public final class ClientView {
             return channel(player).parent() != null;
         } catch (ReflectiveOperationException | RuntimeException e) {
             return true;
+        }
+    }
+
+    /** Takes away what /attribute added. Boosts from armor, potions and sprinting are kept apart by the game and stay. */
+    public static void removeCommandModifiers(AttributeInstance attribute) throws ReflectiveOperationException {
+        Object instance = field(attribute, "handle");
+        for (Object modifier : (Iterable<?>) instance.getClass().getMethod("getPermanentModifiers").invoke(instance)) {
+            instance.getClass().getMethod("removeModifier", modifier.getClass()).invoke(instance, modifier);
         }
     }
 

@@ -6,7 +6,7 @@ import static io.papermc.paper.command.brigadier.Commands.literal;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import dev.nolanbetter.servermanagement.bedrock.BedrockWorlds;
+import dev.nolanbetter.servermanagement.bedrock.BedrockMenu;
 import dev.nolanbetter.servermanagement.world.WorldInfo;
 import dev.nolanbetter.servermanagement.world.WorldService;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -18,20 +18,24 @@ import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 
-/** The /worlds command, which everybody can use. */
-final class WorldsCommand {
+/** /menu and /worlds, which everybody can use. */
+final class MenuCommands {
     private final ServerManagement plugin;
     private final WorldService worlds;
 
-    WorldsCommand(ServerManagement plugin) {
+    MenuCommands(ServerManagement plugin) {
         this.plugin = plugin;
         this.worlds = plugin.worlds();
     }
 
     void register(Commands commands) {
+        commands.register(literal("menu")
+            .requires(source -> source.getSender() instanceof Player)
+            .executes(context -> run(context, player -> openHome(plugin, player)))
+            .build(), "Open the home menu");
         commands.register(literal("worlds")
             .requires(source -> source.getSender() instanceof Player)
-            .executes(context -> run(context, this::open))
+            .executes(context -> run(context, this::openWorlds))
             .then(literal("list").executes(context -> run(context, this::list)))
             .then(literal("join").then(argument("world", StringArgumentType.greedyString())
                 .suggests((context, builder) -> {
@@ -52,17 +56,18 @@ final class WorldsCommand {
 
     private int run(CommandContext<CommandSourceStack> context, Action action) {
         if (!(context.getSource().getSender() instanceof Player player)) return 0;
-        if (!worlds.available()) {
-            player.sendMessage(Text.bad("Worlds need the Multiverse-Core plugin, and it isn't running."));
-            return 0;
-        }
         action.run(player);
         return Command.SINGLE_SUCCESS;
     }
 
-    private void open(Player player) {
-        // The floating menu doesn't show on Bedrock, so they get Bedrock's own kind of menu.
-        if (plugin.isBedrock(player)) new BedrockWorlds(plugin, plugin.bedrock()).open(player);
+    /** The floating menu doesn't show on Bedrock, so they get Bedrock's own kind of menu. */
+    static void openHome(ServerManagement plugin, Player player) {
+        if (plugin.isBedrock(player)) new BedrockMenu(plugin, plugin.bedrock()).home(player);
+        else plugin.menu().openHome(player);
+    }
+
+    private void openWorlds(Player player) {
+        if (plugin.isBedrock(player)) new BedrockMenu(plugin, plugin.bedrock()).worlds(player);
         else plugin.menu().openWorlds(player);
     }
 
@@ -83,6 +88,7 @@ final class WorldsCommand {
             player.sendMessage(Text.bad("There is no world called " + title + "."));
             return;
         }
+        plugin.menu().close(player);
         worlds.join(player, info, outcome -> player.sendMessage(outcome.ok() ? Text.good(outcome.message()) : Text.bad(outcome.message())));
     }
 }

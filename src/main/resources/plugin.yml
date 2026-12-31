@@ -5,4 +5,5 @@ api-version: '${minecraft}'
 author: NolanBetter
 description: Decide who can use TNT, command blocks, op and more, from one menu.
 softdepend: [Multiverse-Core, floodgate]
+loadbefore: [FightBot]
 website: https://github.com/NolanBetter/Server-Management-Plugin-

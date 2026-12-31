@@ -47,15 +47,24 @@ alerts: true
 # Careful: friends who can use /fb could then blow things up with a bot.
 bots-use-tnt: false
 
+# Shown to everybody on the home page of /menu. Easier to change in the menu or with /sm news.
+news: ""
+
 worlds:
-  # Let friends make their own worlds with /worlds (needs Multiverse-Core).
+  # Let friends make their own worlds with /worlds.
   friends-can-create: true
   # How many worlds each friend can have.
-  per-player: 2
+  per-player: 5
   # How wide friends' worlds are, in blocks.
   size: 10000
   # Friends' worlds are unloaded after being empty this long, to save memory.
-  sleep-after-minutes: 5
+  sleep-after-minutes: 2
+
+tab:
+  # Show which world everybody is in on the player list (Tab).
+  show-world: true
+  # Leave Fight Bots and other fake players off that list.
+  hide-bots: true
 
 updates:
   # Download new versions from GitHub. They switch on at the next restart.
@@ -67,8 +76,13 @@ updates:
 
 # How the menu starts out for new players. Everyone can change their own.
 menu:
+  # Open the home page for everybody who joins.
+  open-on-join: true
   sounds: true
   see-through: true
   size: 100
   sensitivity: 50
   cursor-color: white
+
+# Written by the plugin, leave this alone.
+config-version: 2

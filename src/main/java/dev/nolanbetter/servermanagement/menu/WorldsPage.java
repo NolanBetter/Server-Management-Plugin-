@@ -29,15 +29,11 @@ final class WorldsPage implements Page {
     public void draw(Ui ui, MenuSession session) {
         WorldService worlds = session.plugin.worlds();
         ui.panel(36, 50, 568, 276);
-        if (!worlds.available()) {
-            ui.text(4, 320, 180, 1, Align.CENTER, "Worlds need the Multiverse-Core plugin.", Ui.DIM);
-            return;
-        }
         drawHeader(ui, session, worlds);
 
         List<WorldInfo> list = worlds.list(session.player);
         if (show == Show.MINE) {
-            list.removeIf(info -> !info.isFriendWorld() || !info.creator.id().equals(session.player.getUniqueId()));
+            list.removeIf(info -> !info.madeBy(session.player.getUniqueId()));
             if (list.isEmpty()) {
                 ui.text(4, 320, 170, 1, Align.CENTER, "You don't have a world yet.", Ui.WHITE);
                 ui.text(4, 320, 184, 1, Align.CENTER, "Make one and pick who can join it.", Ui.DIM);
@@ -59,7 +55,7 @@ final class WorldsPage implements Page {
             ui.heading(4, 48, 61, "Worlds");
             ui.button(178, 56, 148, 17, "Friends Can Create: " + (on ? "ON" : "OFF"), on ? Ui.GOOD : Ui.WHITE, false,
                 () -> set(session, "worlds.friends-can-create", !on));
-            ui.button(330, 56, 98, 17, "Worlds Each: " + worlds.limit(), () -> set(session, "worlds.per-player", worlds.limit() % 5 + 1));
+            ui.button(330, 56, 98, 17, "Worlds Each: " + worlds.limit(), () -> set(session, "worlds.per-player", worlds.limit() % 10 + 1));
             ui.button(432, 56, 160, 17, "World Size: " + NumberFormat.getIntegerInstance(Locale.US).format(worlds.borderSize()), () -> {
                 int next = SIZES.stream().filter(size -> size > worlds.borderSize()).findFirst().orElse(SIZES.getFirst());
                 set(session, "worlds.size", next);
@@ -89,10 +85,15 @@ final class WorldsPage implements Page {
 
         ui.text(6, x + 6, y + 95, FontWidth.fit(info.title, 118), Ui.WHITE);
         List<Player> there = worlds.playersIn(info);
-        String people = there.isEmpty() ? "Nobody here" : there.size() + " here";
+        String people = people(info, there.size());
         ui.text(6, x + 6, y + 107, 0.75f, Align.LEFT, FontWidth.fit(info.isFriendWorld() ? people + ", by " + info.creator.name() : people, 158),
             there.isEmpty() ? Ui.DIM : Ui.GOOD);
         ui.button(x + CARD_WIDTH - 52, y + 97, 48, 17, open ? "Join" : "Closed", open ? Ui.GOOD : Ui.DIM, false, () -> join(session, info));
+    }
+
+    /** "3 here", or with the most that fit in. */
+    static String people(WorldInfo info, int there) {
+        return there == 0 ? "Nobody here" : there + (info.maxPlayers > 0 ? " of " + info.maxPlayers : "") + " here";
     }
 
     /** The photo, or a dark box while there is none. */
@@ -112,8 +113,9 @@ final class WorldsPage implements Page {
     static void join(MenuSession session, WorldInfo info) {
         WorldService worlds = session.plugin.worlds();
         Player player = session.player;
-        if (!worlds.mayJoin(player, info)) {
-            session.toast(new Outcome(false, info.title + " isn't open for you."));
+        String problem = worlds.whyNotJoin(player, info);
+        if (problem != null) {
+            session.toast(new Outcome(false, problem));
             return;
         }
         session.plugin.menu().close(player);
