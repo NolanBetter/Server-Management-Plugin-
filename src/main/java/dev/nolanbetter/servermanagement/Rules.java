@@ -1,0 +1,270 @@
+package dev.nolanbetter.servermanagement;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.jspecify.annotations.Nullable;
+
+/** Every setting, and the one place that answers "is this player allowed to do this?". */
+public final class Rules {
+
+    /** A per-player exception to a rule. */
+    public enum Access { DEFAULT, ALLOWED, BLOCKED }
+
+    public record Exceptions(String name, Map<Feature, Access> access) {}
+
+    private final ServerManagement plugin;
+    private final File dataFile;
+
+    private final List<String> ownerNames = new ArrayList<>();
+    /** Lower-case owner name to the account it was first seen with, so a renamed account can't take over. */
+    private final Map<String, UUID> ownerIds = new HashMap<>();
+    private final Map<Feature, Boolean> openToEveryone = new EnumMap<>(Feature.class);
+    private final Map<Feature, Set<String>> commands = new EnumMap<>(Feature.class);
+    private final Map<UUID, Exceptions> exceptions = new LinkedHashMap<>();
+    private final Set<UUID> approvedOps = new HashSet<>();
+    private boolean opsKnown;
+    private boolean protection;
+
+    Rules(ServerManagement plugin) {
+        this.plugin = plugin;
+        this.dataFile = new File(plugin.getDataFolder(), "data.yml");
+    }
+
+    // ---- loading and saving ----
+
+    void load() {
+        plugin.saveDefaultConfig();
+        plugin.reloadConfig();
+        FileConfiguration config = plugin.getConfig();
+        // Adds settings that are new in this version without touching the ones already set.
+        config.options().copyDefaults(true);
+        plugin.saveConfig();
+
+        protection = config.getBoolean("protection", true);
+        ownerNames.clear();
+        for (String name : config.getStringList("owners")) {
+            if (!name.isBlank()) ownerNames.add(name.trim());
+        }
+        for (Feature feature : Feature.values()) {
+            openToEveryone.put(feature, "everyone".equalsIgnoreCase(config.getString("rules." + feature.id, "owner")));
+            Set<String> names = new HashSet<>(feature.commands);
+            for (String extra : config.getStringList("extra-commands." + feature.id)) {
+                names.add(extra.toLowerCase(Locale.ROOT).replaceFirst("^/", ""));
+            }
+            commands.put(feature, names);
+        }
+
+        YamlConfiguration data = YamlConfiguration.loadConfiguration(dataFile);
+        ownerIds.clear();
+        readIds(data.getConfigurationSection("owners"), ownerIds);
+        ownerIds.keySet().removeIf(name -> ownerNames.stream().noneMatch(owner -> owner.equalsIgnoreCase(name)));
+        exceptions.clear();
+        ConfigurationSection players = data.getConfigurationSection("players");
+        if (players != null) {
+            for (String key : players.getKeys(false)) {
+                ConfigurationSection section = players.getConfigurationSection(key);
+                UUID id = parseId(key);
+                if (section == null || id == null) continue;
+                Map<Feature, Access> access = new EnumMap<>(Feature.class);
+                for (Feature feature : Feature.values()) {
+                    String value = section.getString(feature.id);
+                    if ("allowed".equals(value)) access.put(feature, Access.ALLOWED);
+                    if ("blocked".equals(value)) access.put(feature, Access.BLOCKED);
+                }
+                if (!access.isEmpty()) exceptions.put(id, new Exceptions(section.getString("name", key), access));
+            }
+        }
+        approvedOps.clear();
+        opsKnown = data.contains("ops");
+        for (String key : data.getStringList("ops")) {
+            UUID id = parseId(key);
+            if (id != null) approvedOps.add(id);
+        }
+    }
+
+    private void saveData() {
+        YamlConfiguration data = new YamlConfiguration();
+        data.options().setHeader(List.of("Saved by ServerManagement. Change this in the menu or with /sm, not here."));
+        ownerIds.forEach((name, id) -> data.set("owners." + name, id.toString()));
+        exceptions.forEach((id, player) -> {
+            data.set("players." + id + ".name", player.name());
+            player.access().forEach((feature, access) ->
+                data.set("players." + id + "." + feature.id, access.name().toLowerCase(Locale.ROOT)));
+        });
+        if (opsKnown) data.set("ops", approvedOps.stream().map(UUID::toString).sorted().toList());
+        try {
+            data.save(dataFile);
+        } catch (IOException e) {
+            plugin.getLogger().severe("Could not save data.yml: " + e.getMessage());
+        }
+    }
+
+    private static void readIds(@Nullable ConfigurationSection section, Map<String, UUID> into) {
+        if (section == null) return;
+        for (String name : section.getKeys(false)) {
+            UUID id = parseId(section.getString(name, ""));
+            if (id != null) into.put(name.toLowerCase(Locale.ROOT), id);
+        }
+    }
+
+    private static @Nullable UUID parseId(String text) {
+        try {
+            return UUID.fromString(text);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    // ---- the actual questions ----
+
+    public boolean allowed(@Nullable UUID player, Feature feature) {
+        if (!protection) return true;
+        if (player == null) return openToEveryone.get(feature);
+        if (isOwner(player)) return true;
+        return switch (access(player, feature)) {
+            case ALLOWED -> true;
+            case BLOCKED -> false;
+            case DEFAULT -> openToEveryone.get(feature);
+        };
+    }
+
+    public boolean allowed(Player player, Feature feature) {
+        return allowed(player.getUniqueId(), feature);
+    }
+
+    public boolean isOwner(@Nullable UUID player) {
+        return player != null && ownerIds.containsValue(player);
+    }
+
+    public Set<String> commands(Feature feature) {
+        return commands.get(feature);
+    }
+
+    // ---- owners ----
+
+    /** Links an owner name to the account that joined with it. Returns true the first time. */
+    boolean linkOwner(Player player) {
+        String name = player.getName().toLowerCase(Locale.ROOT);
+        if (ownerIds.containsKey(name) || ownerNames.stream().noneMatch(owner -> owner.equalsIgnoreCase(name))) return false;
+        ownerIds.put(name, player.getUniqueId());
+        saveData();
+        return true;
+    }
+
+    public List<String> ownerNames() {
+        return List.copyOf(ownerNames);
+    }
+
+    public Collection<UUID> ownerIds() {
+        return List.copyOf(ownerIds.values());
+    }
+
+    public boolean addOwner(String name) {
+        if (ownerNames.stream().anyMatch(owner -> owner.equalsIgnoreCase(name))) return false;
+        ownerNames.add(name);
+        saveOwners();
+        return true;
+    }
+
+    public boolean removeOwner(String name) {
+        if (!ownerNames.removeIf(owner -> owner.equalsIgnoreCase(name))) return false;
+        ownerIds.remove(name.toLowerCase(Locale.ROOT));
+        saveOwners();
+        return true;
+    }
+
+    private void saveOwners() {
+        plugin.getConfig().set("owners", new ArrayList<>(ownerNames));
+        plugin.saveConfig();
+        saveData();
+    }
+
+    /** Who to name in "Only X can use this". */
+    public String ownerLabel() {
+        return ownerNames.isEmpty() ? "the owner" : ownerNames.getFirst();
+    }
+
+    // ---- changing rules ----
+
+    public boolean protection() {
+        return protection;
+    }
+
+    public void setProtection(boolean on) {
+        protection = on;
+        plugin.getConfig().set("protection", on);
+        plugin.saveConfig();
+        plugin.rulesChanged();
+    }
+
+    public boolean everyone(Feature feature) {
+        return openToEveryone.get(feature);
+    }
+
+    public void setEveryone(Feature feature, boolean everyone) {
+        openToEveryone.put(feature, everyone);
+        plugin.getConfig().set("rules." + feature.id, everyone ? "everyone" : "owner");
+        plugin.saveConfig();
+        plugin.rulesChanged();
+    }
+
+    public Access access(UUID player, Feature feature) {
+        Exceptions entry = exceptions.get(player);
+        return entry == null ? Access.DEFAULT : entry.access().getOrDefault(feature, Access.DEFAULT);
+    }
+
+    public void setAccess(UUID player, String name, Collection<Feature> features, Access access) {
+        Map<Feature, Access> changed = new EnumMap<>(Feature.class);
+        Exceptions old = exceptions.get(player);
+        if (old != null) changed.putAll(old.access());
+        for (Feature feature : features) {
+            if (access == Access.DEFAULT) changed.remove(feature);
+            else changed.put(feature, access);
+        }
+        if (changed.isEmpty()) exceptions.remove(player);
+        else exceptions.put(player, new Exceptions(name, changed));
+        saveData();
+        plugin.rulesChanged();
+    }
+
+    public Map<UUID, Exceptions> exceptions() {
+        return Map.copyOf(exceptions);
+    }
+
+    public long exceptionCount(Feature feature) {
+        return exceptions.values().stream().filter(entry -> entry.access().containsKey(feature)).count();
+    }
+
+    // ---- op list ----
+
+    boolean opsKnown() {
+        return opsKnown;
+    }
+
+    Set<UUID> approvedOps() {
+        return approvedOps;
+    }
+
+    void approveOps(Set<UUID> ops) {
+        if (opsKnown && approvedOps.equals(ops)) return;
+        opsKnown = true;
+        approvedOps.clear();
+        approvedOps.addAll(ops);
+        saveData();
+    }
+}

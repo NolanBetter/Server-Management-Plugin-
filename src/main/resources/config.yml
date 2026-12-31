@@ -1,0 +1,59 @@
+# ServerManagement
+# You can change all of this in the menu (/sm) or from console, so you should
+# rarely need to open this file. If you do edit it, run "sm reload" afterwards.
+
+# The only players who can open the menu and use /sm. Console always can.
+owners:
+  - Funnyfam14
+
+# Main switch. false turns every rule off.
+protection: true
+
+# Who can use each thing: "owner" or "everyone".
+# Allow or block single players in the menu, or with "sm allow" / "sm block".
+rules:
+  tnt: owner
+  commandblocks: owner
+  attributes: owner
+  opitems: owner
+  mobs: owner
+  eggs: owner
+  bankick: owner
+  op: owner
+  server: owner
+
+# Extra commands to put behind a rule, without the slash.
+# Example:  bankick: [mute, jail]
+extra-commands:
+  tnt: []
+  commandblocks: []
+  attributes: []
+  opitems: []
+  mobs: []
+  eggs: []
+  bankick: []
+  op: []
+  server: []
+
+# What happens to OP items that blocked players are holding:
+#   clean  = take off the illegal parts and leave a normal item
+#   delete = remove the whole item
+bad-items: clean
+
+# Tell owners in chat when someone tries something that is blocked.
+alerts: true
+
+updates:
+  # Download new versions from GitHub. They switch on at the next restart.
+  auto: true
+  check-every-minutes: 30
+  # Restart to finish an update once nobody has been online for a minute.
+  # Needs a working restart-script in spigot.yml.
+  restart-when-empty: false
+
+menu:
+  sounds: true
+  see-through: true
+  size: 100
+  sensitivity: 50
+  cursor-color: white

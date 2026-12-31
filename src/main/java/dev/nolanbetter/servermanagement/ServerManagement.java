@@ -1,0 +1,156 @@
+package dev.nolanbetter.servermanagement;
+
+import dev.nolanbetter.servermanagement.menu.MenuManager;
+import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public final class ServerManagement extends JavaPlugin implements Listener {
+    private static final long ALERT_COOLDOWN = 5_000;
+    /** So nobody can flood the owner's chat by trying lots of different things. */
+    private static final long CHAT_COOLDOWN = 1_000;
+    private static final long MACHINE_ALERT_COOLDOWN = 10 * 60_000;
+
+    private Rules rules;
+    private ActivityLog activity;
+    private PlayerService players;
+    private OpGuard opGuard;
+    private ItemGuard itemGuard;
+    private Updater updater;
+    private MenuManager menu;
+    private final Map<String, Long> lastAlerts = new HashMap<>();
+
+    @Override
+    public void onEnable() {
+        rules = new Rules(this);
+        rules.load();
+        activity = new ActivityLog(this);
+        activity.load();
+        players = new PlayerService(this);
+        opGuard = new OpGuard(this);
+        itemGuard = new ItemGuard(this);
+        updater = new Updater(this, getFile());
+        menu = new MenuManager(this);
+
+        var plugins = getServer().getPluginManager();
+        plugins.registerEvents(this, this);
+        plugins.registerEvents(new CommandGuard(this), this);
+        plugins.registerEvents(new BlockGuard(this), this);
+        plugins.registerEvents(itemGuard, this);
+        plugins.registerEvents(menu, this);
+        getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS,
+            event -> new ManagementCommand(this).register(event.registrar()));
+
+        opGuard.start();
+        itemGuard.start();
+        updater.start();
+
+        if (!Bukkit.getServerConfig().isProxyOnlineMode()) {
+            getLogger().warning("This server is in offline (cracked) mode, so anyone can join as \"" + rules.ownerLabel()
+                + "\" and get your menu. Turn on online-mode, or use a login plugin with a password.");
+        }
+    }
+
+    @Override
+    public void onDisable() {
+        if (menu != null) menu.closeAll();
+        if (updater != null) updater.stop();
+    }
+
+    public Rules rules() {
+        return rules;
+    }
+
+    public ActivityLog activity() {
+        return activity;
+    }
+
+    public PlayerService players() {
+        return players;
+    }
+
+    public OpGuard opGuard() {
+        return opGuard;
+    }
+
+    public Updater updater() {
+        return updater;
+    }
+
+    public MenuManager menu() {
+        return menu;
+    }
+
+    /** First, so the rules already know the owner when anything else looks at him. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    void onJoin(PlayerJoinEvent event) {
+        Player player = event.getPlayer();
+        if (rules.linkOwner(player)) {
+            getLogger().info(player.getName() + " is now linked as an owner.");
+            player.updateCommands();
+        }
+        if (rules.isOwner(player.getUniqueId()) && updater.waitingVersion() != null) {
+            player.sendMessage(Text.good("ServerManagement " + updater.waitingVersion() + " is downloaded. It switches on at the next restart."));
+        }
+    }
+
+    /** Applies a change right away: tab completion, and items people are already holding. */
+    void rulesChanged() {
+        for (Player player : Bukkit.getOnlinePlayers()) player.updateCommands();
+        itemGuard.checkEveryone();
+    }
+
+    public void reload() {
+        rules.load();
+        for (Player player : Bukkit.getOnlinePlayers()) rules.linkOwner(player);
+        rulesChanged();
+    }
+
+    // ---- telling people about blocked things ----
+
+    void deny(Player player, Feature feature, String what) {
+        player.sendActionBar(Text.bad("Only " + rules.ownerLabel() + " can use this: " + feature.title));
+        report(player.getUniqueId() + feature.id + what, ALERT_COOLDOWN, player.getName(), what);
+    }
+
+    void denyMachine(Feature feature, String key, String what) {
+        report(key + feature.id, MACHINE_ALERT_COOLDOWN, "Server", what);
+    }
+
+    private void report(String key, long cooldown, String who, String what) {
+        long now = System.currentTimeMillis();
+        lastAlerts.values().removeIf(time -> now - time > MACHINE_ALERT_COOLDOWN);
+        if (isTooSoon(key, cooldown, now)) return;
+        activity.add(who, what, true);
+        getLogger().info("Blocked: " + who + ": " + what);
+        if (getConfig().getBoolean("alerts", true) && !isTooSoon("chat " + who, CHAT_COOLDOWN, now)) {
+            tellOwners(Component.text("Blocked ", NamedTextColor.RED)
+                .append(Component.text(who, NamedTextColor.WHITE))
+                .append(Component.text(": " + what, NamedTextColor.GRAY)));
+        }
+    }
+
+    private boolean isTooSoon(String key, long cooldown, long now) {
+        Long last = lastAlerts.get(key);
+        if (last != null && now - last < cooldown) return true;
+        lastAlerts.put(key, now);
+        return false;
+    }
+
+    void tellOwners(Component message) {
+        for (UUID owner : rules.ownerIds()) {
+            Player player = Bukkit.getPlayer(owner);
+            if (player != null) player.sendMessage(message);
+        }
+    }
+}

@@ -1,0 +1,7 @@
+name: ServerManagement
+version: '${version}'
+main: dev.nolanbetter.servermanagement.ServerManagement
+api-version: '${minecraft}'
+author: NolanBetter
+description: Decide who can use TNT, command blocks, op and more, from one menu.
+website: https://github.com/NolanBetter/Server-Management-Plugin-
