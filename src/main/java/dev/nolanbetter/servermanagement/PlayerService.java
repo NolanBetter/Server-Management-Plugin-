@@ -133,7 +133,7 @@ public final class PlayerService {
             return;
         }
         if (!JAVA_NAME.matcher(name).matches()) {
-            then.accept(null);
+            then.accept(plugin.web() == null ? null : plugin.web().find(name));
             return;
         }
         // The first lookup of a name asks Mojang, which can take a moment, so it doesn't run on the main thread.

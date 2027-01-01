@@ -2,6 +2,7 @@ package dev.nolanbetter.servermanagement;
 
 import dev.nolanbetter.servermanagement.bedrock.Bedrock;
 import dev.nolanbetter.servermanagement.menu.MenuManager;
+import dev.nolanbetter.servermanagement.web.WebLogin;
 import dev.nolanbetter.servermanagement.world.Powers;
 import dev.nolanbetter.servermanagement.world.WorldPresence;
 import dev.nolanbetter.servermanagement.world.WorldService;
@@ -9,6 +10,7 @@ import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.logging.Level;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
@@ -17,6 +19,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jspecify.annotations.Nullable;
 
@@ -38,6 +41,7 @@ public final class ServerManagement extends JavaPlugin implements Listener {
     private Powers powers;
     private int trustedTick = -1;
     private @Nullable Bedrock bedrock;
+    private @Nullable WebLogin web;
     private final Map<String, Long> lastAlerts = new HashMap<>();
 
     @Override
@@ -80,6 +84,7 @@ public final class ServerManagement extends JavaPlugin implements Listener {
         restarter.start();
 
         Bukkit.getScheduler().runTask(this, this::replaceMultiverse);
+        startWeb();
 
         if (!Bukkit.getServerConfig().isProxyOnlineMode()) {
             getLogger().warning("This server is in offline (cracked) mode, so anyone can join as \"" + rules.ownerLabel()
@@ -87,8 +92,22 @@ public final class ServerManagement extends JavaPlugin implements Listener {
         }
     }
 
+    private void startWeb() {
+        Plugin eagler = getServer().getPluginManager().getPlugin("EaglercraftXServer");
+        if (eagler == null || !eagler.isEnabled()) return;
+        try {
+            web = new WebLogin(this, eagler);
+            web.start();
+            getServer().getPluginManager().registerEvents(web, this);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            web = null;
+            getLogger().log(Level.WARNING, "Browser players can't join on this version of Paper", e);
+        }
+    }
+
     @Override
     public void onDisable() {
+        if (web != null) web.stop();
         if (menu != null) menu.closeAll();
         if (worlds != null) worlds.stop();
         if (updater != null) updater.stop();
@@ -126,6 +145,16 @@ public final class ServerManagement extends JavaPlugin implements Listener {
 
     public boolean isBedrock(Player player) {
         return bedrock != null && bedrock.isPlaying(player.getUniqueId());
+    }
+
+    /** Null when EaglerXServer isn't installed. */
+    public @Nullable WebLogin web() {
+        return web;
+    }
+
+    /** Somebody who plays Eaglercraft in the browser, without a Minecraft account. */
+    public boolean isBrowser(Player player) {
+        return web != null && web.isBrowserPlayer(player);
     }
 
     public WorldService worlds() {

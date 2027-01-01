@@ -84,5 +84,16 @@ menu:
   sensitivity: 50
   cursor-color: white
 
+# People who play in their browser with Eaglercraft. Needs the EaglerXServer plugin.
+# They join with a password instead of a Minecraft account. Everybody else still needs an account.
+web:
+  enabled: false
+  # Let them make their own worlds too. Anybody on the website could do that.
+  make-worlds: false
+  # How many chunks far they can see. Browsers get slow if this is high.
+  view-distance: 8
+  # Goes in front of their name, so they can't pose as somebody else.
+  prefix: "Web-"
+
 # Written by the plugin, leave this alone.
 config-version: 2

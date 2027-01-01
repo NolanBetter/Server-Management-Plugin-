@@ -3,6 +3,7 @@ package dev.nolanbetter.servermanagement.menu;
 import dev.nolanbetter.servermanagement.PlayerService.Outcome;
 import dev.nolanbetter.servermanagement.Updater;
 import dev.nolanbetter.servermanagement.menu.Canvas.Align;
+import dev.nolanbetter.servermanagement.web.WebLogin;
 import java.util.List;
 import java.util.function.IntConsumer;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -94,6 +95,28 @@ final class SettingsPage implements Page {
         String waiting = updater.waitingVersion();
         ui.text(4, x, 162, 0.75f, Align.LEFT, waiting != null ? waiting + " is ready. Restart to finish." : FontWidth.fit(updater.status(), 222),
             waiting != null ? Ui.GOOD : Ui.DIM);
+        drawBrowser(ui, session, x);
+    }
+
+    private static void drawBrowser(Ui ui, MenuSession session, float x) {
+        WebLogin web = session.plugin.web();
+        ui.heading(4, x, 184, "Browser Players");
+        if (web == null) {
+            ui.text(4, x, 200, 0.75f, Align.LEFT, "Needs the EaglerXServer plugin.", Ui.DIM);
+            return;
+        }
+        String by = session.player.getName();
+        toggle(ui, x, 200, "Can Join", web.isOn(), on -> {
+            web.setOn(on, by);
+            session.redraw();
+        });
+        toggle(ui, x, 222, "Can Make Worlds", web.mayMakeWorlds(), on -> {
+            web.setMayMakeWorlds(on, by);
+            session.redraw();
+        });
+        ui.text(4, x, 248, 0.75f, Align.LEFT, "People who play Eaglercraft on a website.", Ui.DIM);
+        ui.text(4, x, 257, 0.75f, Align.LEFT, "Their names start with " + web.prefix() + " and they", Ui.DIM);
+        ui.text(4, x, 266, 0.75f, Align.LEFT, "need a password instead of an account.", Ui.DIM);
     }
 
     private interface Toggle {

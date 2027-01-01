@@ -1,8 +1,11 @@
 package dev.nolanbetter.servermanagement.menu;
 
 import dev.nolanbetter.servermanagement.Feature;
+import dev.nolanbetter.servermanagement.PlayerService.Outcome;
 import dev.nolanbetter.servermanagement.PlayerService.Person;
+import dev.nolanbetter.servermanagement.Text;
 import dev.nolanbetter.servermanagement.menu.Canvas.Align;
+import dev.nolanbetter.servermanagement.web.WebLogin;
 
 /** Every rule for one player. */
 final class PersonPage implements Page {
@@ -18,6 +21,15 @@ final class PersonPage implements Page {
         ui.button(46, 56, 50, 17, "< Back", session::back);
         ui.head(4, 104, 57, 14, person.id(), person.name());
         ui.heading(4, 124, 61, person.name());
+
+        WebLogin web = session.plugin.web();
+        if (web != null && web.find(person.name()) != null) {
+            ui.button(494, 56, 98, 17, "New Password", () -> {
+                Outcome outcome = web.newPassword(person.name(), session.player.getName());
+                session.toast(new Outcome(outcome.ok(), outcome.ok() ? "The new password is in your chat." : outcome.message()));
+                session.player.sendMessage(outcome.ok() ? Text.good(outcome.message()) : Text.bad(outcome.message()));
+            });
+        }
 
         float y = 78;
         for (Feature feature : Feature.values()) {

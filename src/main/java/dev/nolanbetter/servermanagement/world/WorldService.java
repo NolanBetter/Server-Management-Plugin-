@@ -452,9 +452,15 @@ public final class WorldService {
     public @Nullable String whyNoNewWorld(Player player) {
         if (plugin.rules().isOwner(player.getUniqueId())) return null;
         if (!creatingAllowed()) return "Making worlds is turned off right now.";
+        if (!mayEverMake(player)) return "Players from the browser can't make worlds here.";
         int made = madeBy(player.getUniqueId()).size();
         if (made >= limit()) return "You already have " + made + " of " + limit() + (limit() == 1 ? " world." : " worlds.");
         return whyWait(player);
+    }
+
+    /** Anybody can join from a website, so the owner decides if those players may fill up the server with worlds. */
+    public boolean mayEverMake(Player player) {
+        return !plugin.isBrowser(player) || plugin.web().mayMakeWorlds();
     }
 
     private @Nullable String whyWait(Player player) {

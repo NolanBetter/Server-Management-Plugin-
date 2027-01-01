@@ -13,6 +13,7 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import dev.nolanbetter.servermanagement.PlayerService.Outcome;
 import dev.nolanbetter.servermanagement.PlayerService.Person;
 import dev.nolanbetter.servermanagement.Rules.Access;
+import dev.nolanbetter.servermanagement.web.WebLogin;
 import dev.nolanbetter.servermanagement.world.Role;
 import dev.nolanbetter.servermanagement.world.WorldInfo;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
@@ -141,6 +142,20 @@ final class ManagementCommand {
                 return Command.SINGLE_SUCCESS;
             })))));
 
+        root.then(literal("web").executes(run(this::webStatus))
+            .then(literal("on").executes(web((web, by) -> web.setOn(true, by))))
+            .then(literal("off").executes(web((web, by) -> web.setOn(false, by))))
+            .then(literal("worlds")
+                .then(literal("on").executes(web((web, by) -> web.setMayMakeWorlds(true, by))))
+                .then(literal("off").executes(web((web, by) -> web.setMayMakeWorlds(false, by)))))
+            .then(literal("password").then(playerArgument(() -> plugin.web() == null ? List.of() : plugin.web().accounts().names())
+                .executes(context -> {
+                    CommandSender sender = sender(context);
+                    if (plugin.web() == null) webStatus(sender);
+                    else reply(sender, plugin.web().newPassword(text(context, "player"), by(sender)));
+                    return Command.SINGLE_SUCCESS;
+                }))));
+
         root.then(literal("log").executes(run(sender -> log(sender, 10)))
             .then(argument("lines", IntegerArgumentType.integer(1, 100))
                 .executes(context -> {
@@ -192,6 +207,24 @@ final class ManagementCommand {
         CommandSender sender = sender(context);
         plugin.worlds().reset(null, by(sender), info, seed == null ? plugin.worlds().seed(info) : seed, outcome -> reply(sender, outcome));
         return Command.SINGLE_SUCCESS;
+    }
+
+    private void webStatus(CommandSender sender) {
+        WebLogin web = plugin.web();
+        if (web == null) {
+            sender.sendMessage(Text.bad("Playing from the browser needs the EaglerXServer plugin."));
+            return;
+        }
+        List<String> names = web.accounts().names();
+        sender.sendMessage(Text.info("Browser players can " + (web.isOn() ? "" : "not ") + "join, and can " + (web.mayMakeWorlds() ? "" : "not ") + "make worlds."));
+        list(sender, "Browser players so far", names.subList(0, Math.min(names.size(), 100)));
+    }
+
+    private Command<CommandSourceStack> web(java.util.function.BiConsumer<WebLogin, String> change) {
+        return run(sender -> {
+            if (plugin.web() != null) change.accept(plugin.web(), by(sender));
+            webStatus(sender);
+        });
     }
 
     private Command<CommandSourceStack> set(Consumer<WorldInfo> change) {
@@ -247,6 +280,9 @@ final class ManagementCommand {
             {"sm world set <world> <setting> <value>", "mode, cheats, inventory, chat, visitors, players"},
             {"sm world reset <world> confirm [seed]", "make it again from nothing"},
             {"sm news <text>", "shown on the home page, \\n starts a new line"},
+            {"sm web on|off", "let people join from the browser"},
+            {"sm web worlds on|off", "if those can make worlds"},
+            {"sm web password <player>", "a new password for a browser player who forgot it"},
             {"sm log [lines]", "what was blocked or changed"},
             {"sm update", "get the newest version now"},
             {"sm owner list|add|remove [name]", "console only"},

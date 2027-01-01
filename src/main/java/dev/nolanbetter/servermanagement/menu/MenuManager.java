@@ -44,11 +44,14 @@ public final class MenuManager implements Listener {
     private final ServerManagement plugin;
     private final Map<UUID, MenuSession> sessions = new HashMap<>();
     private final Menu management, home;
+    private final ChestMenu chests;
     /** Players whose game is still loading after they joined. */
     private final Set<UUID> joining = new HashSet<>();
 
     public MenuManager(ServerManagement plugin) {
         this.plugin = plugin;
+        chests = new ChestMenu(plugin);
+        Bukkit.getPluginManager().registerEvents(chests, plugin);
         management = new Menu(player -> plugin.rules().isOwner(player.getUniqueId()), player -> "Owner", List.of(
             new Menu.Tab("Rules", RulesPage::new),
             new Menu.Tab("Players", PlayersPage::new),
@@ -69,17 +72,21 @@ public final class MenuManager implements Listener {
 
     /** The /admin menu. Only for owners. */
     public void openManagement(Player player) {
-        if (plugin.rules().isOwner(player.getUniqueId())) open(player, management, 0);
+        if (!plugin.rules().isOwner(player.getUniqueId())) return;
+        if (OldGame.isPlaying(player)) player.sendMessage(Component.text("Your version of Minecraft is too old to show this menu. Use /sm help instead.", NamedTextColor.RED));
+        else open(player, management, 0);
     }
 
     /** The /menu home page, for everybody. */
     public void openHome(Player player) {
-        open(player, home, 0);
+        if (OldGame.isPlaying(player)) chests.open(player);
+        else open(player, home, 0);
     }
 
     /** The worlds tab of that same menu. */
     public void openWorlds(Player player) {
-        open(player, home, WORLDS_TAB);
+        if (OldGame.isPlaying(player)) chests.open(player);
+        else open(player, home, WORLDS_TAB);
     }
 
     public boolean isOpen(Player player) {

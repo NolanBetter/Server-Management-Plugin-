@@ -37,7 +37,7 @@ final class HomePage implements Page {
         ui.button(x + 292, y - 5, 84, 17, "All Worlds...", () -> session.openTab(1));
         if (played.isEmpty()) {
             ui.text(4, x + 188, y + 50, 1, Align.CENTER, "You haven't played in any world yet.", Ui.WHITE);
-            ui.text(4, x + 188, y + 64, 1, Align.CENTER, "Join one, or make your own under My Worlds.", Ui.DIM);
+            ui.text(4, x + 188, y + 64, 1, Align.CENTER, session.plugin.worlds().mayEverMake(session.player) ? "Join one, or make your own under My Worlds." : "Join one under Worlds.", Ui.DIM);
             return;
         }
         for (int i = 0; i < Math.min(CARDS, played.size()); i++) card(ui, session, x + i * (CARD_WIDTH + 5), y + 17, played.get(i));

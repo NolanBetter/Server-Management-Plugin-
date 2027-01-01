@@ -35,7 +35,7 @@ The owner is `Funnyfam14`. Change that from console with `sm owner add <name>` a
 
 Coming from Multiverse-Core? Leave its folder where it is for the first start. The worlds in it are taken over with their name, spawn and settings, and Multiverse is turned off. After that you can delete its jar.
 
-It also works with [Geyser and Floodgate](https://geysermc.org), see [Bedrock players](#bedrock-players).
+It also works with [Geyser and Floodgate](https://geysermc.org), see [Bedrock players](#bedrock-players), and with Eaglercraft, see [Browser players](#browser-players).
 
 Good to know:
 
@@ -92,6 +92,28 @@ The floating menu doesn't show on Bedrock, so `/menu` and `/worlds` open as Bedr
 
 Floodgate cuts names to 16 letters including the prefix. With `Bedrock-` only the first 8 letters of a gamertag are left, so two long gamertags can look the same. A shorter prefix helps.
 
+## Browser players
+
+People can join from their browser with Eaglercraft, **while the server stays in online mode**. Everybody else still has to log in to Minecraft.
+
+- Their names start with `Web-` and they have ids of their own. They can never be the owner or somebody with a real account.
+- Whoever uses a name first makes up a password for it, before getting into any world. 26.x asks for it every time, 1.12.2 remembers it for 7 days. Passwords are only saved as a slow hash.
+- Somebody forgot theirs? `sm web password <player>` makes a new one, or press New Password on their page in `/admin` > Players.
+- They can't make worlds unless you turn that on, and see 8 chunks far at most.
+- Versions before 1.19.4 can't show the floating menu. They get a chest with all the worlds.
+
+Tried with Eaglercraft 26.3, 26.2 and 1.12.2.
+
+Setting it up:
+
+1. Put EaglerXServer in `plugins`. For 26.x that is [this version](https://github.com/zythmc/eaglerxserver), which you have to build yourself. Also needed: ViaVersion and ViaBackwards.
+2. Start the server twice. The first start turns on passwords in EaglerXServer, the second one uses them.
+3. In `plugins/EaglercraftXServer/listener.yml` set `forward_ip` and `forward_secret` to `true`, and put a long random text in `eagler_forwarding.secret` next to `server.properties`. This way browsers only get in through the secure address, and bans by IP work.
+4. Make a Cloudflare Worker from [worker.js](docs/eaglercraft/worker.js). It gives you the secure address, like `wss://something.workers.dev`.
+5. Restart, and type `sm web on`.
+
+A banned player can come back under another name, because anybody can make one. Turn off Can Join if that gets annoying.
+
 ## Console commands
 
 These work from the server console, a hosting panel or RCON. In game they need a `/` and only work for the owner.
@@ -116,6 +138,9 @@ sm world op|deop <world> <player>             a second manager for one world
 sm world set <world> mode|cheats|inventory|chat|visitors|players <value>
 sm world reset <world> confirm [seed]         make it again from nothing
 sm world delete <world> confirm               gone forever
+sm web on|off                                 let people join from the browser
+sm web worlds on|off                          if those can make worlds
+sm web password <player>                      a new password for a browser player who forgot it
 sm news <text>                                shown on the home page, \n starts a new line
 sm log [lines]                                what was blocked or changed
 sm update                                     get the newest version now
