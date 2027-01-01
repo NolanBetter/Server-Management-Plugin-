@@ -63,6 +63,14 @@ public final class Rules {
             if (config.getInt("worlds.per-player") == 2) config.set("worlds.per-player", 5);
             if (config.getInt("worlds.sleep-after-minutes") == 5) config.set("worlds.sleep-after-minutes", 2);
         }
+        if (!config.contains("config-version", true) || config.getInt("config-version") < 3) {
+            // Once only the owner had a menu, so these were his. As a start for everybody they can make it far too big.
+            for (String key : List.of("sounds", "see-through", "size", "sensitivity", "cursor-color")) {
+                config.set("owner-menu." + key, config.get("menu." + key));
+                config.set("menu." + key, null);
+            }
+            config.set("config-version", 3);
+        }
         // Adds settings that are new in this version without touching the ones already set.
         config.options().copyDefaults(true);
         plugin.saveConfig();

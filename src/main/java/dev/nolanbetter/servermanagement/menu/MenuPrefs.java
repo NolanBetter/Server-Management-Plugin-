@@ -16,14 +16,16 @@ final class MenuPrefs {
     int size, sensitivity;
     String cursorColor;
 
-    MenuPrefs(Player player, ConfigurationSection defaults) {
+    MenuPrefs(Player player, ConfigurationSection config, boolean owner) {
+        ConfigurationSection defaults = config.getConfigurationSection(owner && config.contains("owner-menu") ? "owner-menu" : "menu");
+        if (defaults == null) defaults = config;
         data = player.getPersistentDataContainer();
-        sounds = data.getOrDefault(key("sounds"), PersistentDataType.BOOLEAN, defaults.getBoolean("menu.sounds", true));
-        seeThrough = data.getOrDefault(key("see_through"), PersistentDataType.BOOLEAN, defaults.getBoolean("menu.see-through", true));
-        size = data.getOrDefault(key("size"), PersistentDataType.INTEGER, defaults.getInt("menu.size", 100));
-        sensitivity = Math.clamp(data.getOrDefault(key("sensitivity"), PersistentDataType.INTEGER, defaults.getInt("menu.sensitivity", 50)),
+        sounds = data.getOrDefault(key("sounds"), PersistentDataType.BOOLEAN, defaults.getBoolean("sounds", true));
+        seeThrough = data.getOrDefault(key("see_through"), PersistentDataType.BOOLEAN, defaults.getBoolean("see-through", true));
+        size = data.getOrDefault(key("size"), PersistentDataType.INTEGER, defaults.getInt("size", 100));
+        sensitivity = Math.clamp(data.getOrDefault(key("sensitivity"), PersistentDataType.INTEGER, defaults.getInt("sensitivity", 50)),
             MIN_SENSITIVITY, MAX_SENSITIVITY);
-        cursorColor = data.getOrDefault(key("cursor_color"), PersistentDataType.STRING, defaults.getString("menu.cursor-color", "white"));
+        cursorColor = data.getOrDefault(key("cursor_color"), PersistentDataType.STRING, defaults.getString("cursor-color", "white"));
     }
 
     void save() {

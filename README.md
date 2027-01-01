@@ -108,8 +108,8 @@ Setting it up:
 
 1. Put EaglerXServer in `plugins`. For 26.x that is [this version](https://github.com/zythmc/eaglerxserver), which you have to build yourself. Also needed: ViaVersion and ViaBackwards.
 2. Start the server twice. The first start turns on passwords in EaglerXServer, the second one uses them.
-3. In `plugins/EaglercraftXServer/listener.yml` set `forward_ip` and `forward_secret` to `true`, and put a long random text in `eagler_forwarding.secret` next to `server.properties`. This way browsers only get in through the secure address, and bans by IP work.
-4. Make a Cloudflare Worker from [worker.js](docs/eaglercraft/worker.js). It gives you the secure address, like `wss://something.workers.dev`.
+3. In `plugins/EaglercraftXServer/listener.yml` set `forward_ip` and `forward_secret` to `true` and `forward_ip_header` to `X-Player-IP`, and put a long random text in `eagler_forwarding.secret` next to `server.properties`. This way browsers only get in through the secure address, and bans by IP work.
+4. Make a Cloudflare Worker from [worker.js](docs/eaglercraft/worker.js). It gives you the secure address, like `wss://something.workers.dev`. Open it as a website to see if it reaches your server.
 5. Restart, and type `sm web on`.
 
 A banned player can come back under another name, because anybody can make one. Turn off Can Join if that gets annoying.

@@ -65,7 +65,7 @@ public final class MenuSession {
         this.plugin = plugin;
         this.player = player;
         this.menu = menu;
-        prefs = new MenuPrefs(player, plugin.getConfig());
+        prefs = new MenuPrefs(player, plugin.getConfig(), plugin.rules().isOwner(player.getUniqueId()));
         escape = new EscapeKey(player);
         pages.push(menu.tabs().getFirst().page().get());
         start = player.getLocation();

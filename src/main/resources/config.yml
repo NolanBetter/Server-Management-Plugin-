@@ -96,4 +96,4 @@ web:
   prefix: "Web-"
 
 # Written by the plugin, leave this alone.
-config-version: 2
+config-version: 3

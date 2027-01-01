@@ -7,12 +7,27 @@
 
 export default {
   async fetch(request, env) {
-    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
-      return new Response("This address is for Eaglercraft. Add it as a server under Multiplayer.");
+    const connect = (headers) => {
+      headers.set("X-Eagler-Secret", env.SECRET);
+      // Cloudflare removes the usual X-Real-IP, so it goes by another name.
+      headers.set("X-Player-IP", request.headers.get("CF-Connecting-IP"));
+      return fetch(env.SERVER, { headers });
+    };
+    if (request.headers.get("Upgrade")?.toLowerCase() === "websocket") return connect(new Headers(request.headers));
+
+    // Somebody opened the address as a website, so tell them if the server can be reached.
+    let online = false;
+    try {
+      const { webSocket } = await connect(new Headers({ Upgrade: "websocket" }));
+      if (webSocket) {
+        online = true;
+        webSocket.accept();
+        webSocket.close();
+      }
+    } catch {
+      // It stays offline.
     }
-    const headers = new Headers(request.headers);
-    headers.set("X-Eagler-Secret", env.SECRET);
-    headers.set("X-Real-IP", request.headers.get("CF-Connecting-IP"));
-    return fetch(env.SERVER, { headers });
+    return new Response("This address is for Eaglercraft. Add it as a server under Multiplayer.\n\n"
+      + (online ? "The server is online." : "The server can't be reached right now."));
   },
 };
