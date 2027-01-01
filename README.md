@@ -22,7 +22,7 @@ Each one is set to **Only You** or **Everyone**, and you can allow or block sing
 | Spawn Eggs | `eggs` | Having or using any spawn egg |
 | Ban & Kick | `bankick` | `/ban`, `/kick`, `/pardon` and the versions from other plugins |
 | Give OP | `op` | `/op`, `/deop`, LuckPerms commands |
-| Server Control | `server` | `/stop`, `/reload`, `/whitelist`, plugin managers, and `/gamerule`, `/difficulty` and `/worldborder` in the main worlds |
+| Server Control | `server` | `/stop`, `/reload`, `/whitelist`, `/forceload`, plugin managers, and `/gamerule`, `/difficulty` and `/worldborder` in the main worlds |
 
 Commands hidden inside `/execute` are caught too. If someone still gets op some other way, it is removed within a second.
 
@@ -84,25 +84,58 @@ Good to know:
 - Friends' worlds are unloaded after 2 empty minutes and load again when somebody joins. Worlds with bots in them stay awake, and are loaded at the start so the bots come back to them.
 - Some game rules have a highest value in friends' worlds, such as 100 for `random_tick_speed`, because all worlds share one server.
 
+## Lag protection
+
+So nobody can crash the server with a pile of armor stands. Everything is under `/admin` > Lag or `sm lag`, and it counts for everybody, the owner too.
+
+**Limits.** Only so many of each can be in one place. More can't be placed, summoned or dispensed.
+
+| | In one chunk | In one world |
+| --- | --- | --- |
+| Armor stands | 30 | 300 |
+| Minecarts | 20 | 150 |
+| Boats | 20 | 150 |
+| Mobs | 100 | 800 |
+| Item frames and paintings | 256 | 3000 |
+| Falling blocks | 200 | 800 |
+| Dropped items (the oldest go) | 300 | 3000 |
+| Arrows and such (the oldest go) | 200 | 1000 |
+
+That is Normal. Strict is half of it, High is three times as much, and Off is no limit. If there are more than twice as many somewhere, for example from before this version, the extra ones are removed. Pets, villagers and things with a name are kept the longest.
+
+**Lag machines.** A chunk where pistons, redstone or dispensers do far too much for 3 seconds is paused for 30 seconds. If the server is already slow it happens sooner. Normal farms and doors stay far below it.
+
+**Smart view distance.** When the server can't keep up, everybody sees less far, step by step. It goes back up when it is calm. Friends' worlds never show more than 12 chunks, which you can change.
+
+**Fight Bots.** There can be 100 at the same time. The plugin puts this number in Fight Bot's own settings, and puts it back if somebody changes it there.
+
+You also see how busy the server is and where the most stuff is, and you can remove all armor stands, minecarts, items, mobs or bots with two clicks. That is better than `/kill @e`, which takes pets and villagers too.
+
+`/particle` with more than 5000 particles is blocked, because it freezes everybody's game.
+
+## The whitelist
+
+While the whitelist is on, only Java players on it can join. Bedrock and browser players are sent away, even if they are on it. Turn off **Java Only** under `/admin` > Players to let them in again.
+
 ## Bedrock players
 
-They are in the online, OP, whitelist and banned lists with the prefix from Floodgate's config, such as `Bedrock-`. You can also add them by name before they ever joined, like `sm whitelist add Bedrock-Steve`.
+They are in the online, OP, whitelist and banned lists with the prefix from Floodgate's config, such as `Bed-`. You can also add them by name before they ever joined, like `sm whitelist add Bed-Steve`.
 
 The floating menu doesn't show on Bedrock, so `/menu` and `/worlds` open as Bedrock's own kind of menu there, without photos.
 
-Floodgate cuts names to 16 letters including the prefix. With `Bedrock-` only the first 8 letters of a gamertag are left, so two long gamertags can look the same. A shorter prefix helps.
+Floodgate cuts names to 16 letters including the prefix. With `Bedrock-` only the first 8 letters of a gamertag are left, so two long gamertags can look the same. With `Bed-` it is 12.
 
 ## Browser players
 
 People can join from their browser with Eaglercraft, **while the server stays in online mode**. Everybody else still has to log in to Minecraft.
 
 - Their names start with `Web-` and they have ids of their own. They can never be the owner or somebody with a real account.
-- Whoever uses a name first makes up a password for it, before getting into any world. 26.x asks for it every time, 1.12.2 remembers it for 7 days. Passwords are only saved as a slow hash.
+- Every name has its own password. Whoever uses a name first makes one up, before getting into any world. 26.x asks for it every time, 1.12.2 remembers it for 7 days. Passwords are only saved as a slow hash.
 - Somebody forgot theirs? `sm web password <player>` makes a new one, or press New Password on their page in `/admin` > Players.
 - They can't make worlds unless you turn that on, and see 8 chunks far at most.
 - Versions before 1.19.4 can't show the floating menu. They get a chest with all the worlds.
 
-Tried with Eaglercraft 26.3, 26.2 and 1.12.2.
+Tried with Eaglercraft 26.3, 26.2 and 1.12.2. For 1.8.8 you also need ViaRewind.
 
 Setting it up:
 
@@ -131,6 +164,14 @@ sm unban <player or ip>
 sm op|deop <player>
 sm whitelist on|off
 sm whitelist add|remove <player>
+sm whitelist javaonly on|off                  keep Bedrock and browser players out while the whitelist is on
+sm lag                                        how busy the server is, and the fullest places
+sm lag remove <thing>                         in every world: sm lag remove armor_stands
+sm lag limits off|strict|normal|high          how much can be in one place
+sm lag machines on|off                        pause lag machines
+sm lag smartdistance on|off                   see less far while the server is slow
+sm lag worlds <chunks>                        how far you can see in friends' worlds
+sm lag bots <number>                          the most Fight Bots, 0 is no limit
 sm world list                                 every world and who made it
 sm world access <world> everyone|invited|nobody
 sm world give <world> <player>                change who manages it

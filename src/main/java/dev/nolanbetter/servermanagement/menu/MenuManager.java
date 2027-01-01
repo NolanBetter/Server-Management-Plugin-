@@ -56,6 +56,7 @@ public final class MenuManager implements Listener {
             new Menu.Tab("Rules", RulesPage::new),
             new Menu.Tab("Players", PlayersPage::new),
             new Menu.Tab("Worlds", () -> new WorldsPage(WorldsPage.Show.MANAGE)),
+            new Menu.Tab("Lag", LagPage::new),
             new Menu.Tab("Activity", ActivityPage::new),
             new Menu.Tab("Settings", () -> new SettingsPage(true))));
         home = new Menu(player -> true, player -> "In " + plugin.worlds().of(player.getWorld()).title, List.of(

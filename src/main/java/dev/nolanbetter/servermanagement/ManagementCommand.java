@@ -103,7 +103,10 @@ final class ManagementCommand {
             .then(literal("add").then(playerArgument(this::everyoneKnown)
                 .executes(withPlayer((sender, person) -> players.setWhitelisted(person, true, by(sender))))))
             .then(literal("remove").then(playerArgument(() -> names(players.whitelisted()))
-                .executes(withPlayer((sender, person) -> players.setWhitelisted(person, false, by(sender)))))));
+                .executes(withPlayer((sender, person) -> players.setWhitelisted(person, false, by(sender))))))
+            .then(literal("javaonly").then(literal("on").executes(run(sender -> setJavaOnly(sender, true))))
+                .then(literal("off").executes(run(sender -> setJavaOnly(sender, false))))));
+        root.then(new LagCommand(plugin).build());
 
         root.then(literal("world")
             .then(literal("list").executes(run(this::listWorlds)))
@@ -255,6 +258,12 @@ final class ManagementCommand {
         });
     }
 
+    private void setJavaOnly(CommandSender sender, boolean on) {
+        plugin.whitelist().setJavaOnly(on, by(sender));
+        sender.sendMessage(Text.good(on ? "While the whitelist is on, only whitelisted Java players can join."
+            : "While the whitelist is on, whitelisted Bedrock players and browser players can join too."));
+    }
+
     // ---- output ----
 
     private void help(CommandSender sender) {
@@ -272,6 +281,13 @@ final class ManagementCommand {
             {"sm unban <player>", ""},
             {"sm op|deop <player>", ""},
             {"sm whitelist on|off|add|remove [player]", ""},
+            {"sm whitelist javaonly on|off", "keep Bedrock and browser players out while the whitelist is on"},
+            {"sm lag", "how busy the server is, and the fullest places"},
+            {"sm lag remove <thing>", "in every world, like: sm lag remove armor_stands"},
+            {"sm lag limits off|strict|normal|high", "how many entities can be in one place"},
+            {"sm lag machines|smartdistance on|off", "pause lag machines, see less far while it lags"},
+            {"sm lag worlds <chunks>", "how far you can see in friends' worlds"},
+            {"sm lag bots <number>", "the most Fight Bots, 0 is no limit"},
             {"sm world list", "every world and who made it"},
             {"sm world access <world> everyone|invited|nobody", "who can join"},
             {"sm world give <world> <player>", "change who manages it"},
@@ -463,7 +479,7 @@ final class ManagementCommand {
         return info;
     }
 
-    private static Command<CommandSourceStack> run(Consumer<CommandSender> action) {
+    static Command<CommandSourceStack> run(Consumer<CommandSender> action) {
         return context -> {
             action.accept(sender(context));
             return Command.SINGLE_SUCCESS;
@@ -489,15 +505,15 @@ final class ManagementCommand {
         return Command.SINGLE_SUCCESS;
     }
 
-    private static void reply(CommandSender sender, Outcome outcome) {
+    static void reply(CommandSender sender, Outcome outcome) {
         sender.sendMessage(outcome.ok() ? Text.good(outcome.message()) : Text.bad(outcome.message()));
     }
 
-    private static CommandSender sender(CommandContext<CommandSourceStack> context) {
+    static CommandSender sender(CommandContext<CommandSourceStack> context) {
         return context.getSource().getSender();
     }
 
-    private static String by(CommandSender sender) {
+    static String by(CommandSender sender) {
         return sender instanceof Player player ? player.getName() : "Console";
     }
 

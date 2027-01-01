@@ -59,6 +59,25 @@ worlds:
   size: 10000
   # Friends' worlds are unloaded after being empty this long, to save memory.
   sleep-after-minutes: 2
+  # How many chunks far you can see in friends' worlds, at most. Less is lighter for the server.
+  view-distance: 12
+
+# While the whitelist is on, keep out everybody from Bedrock and the browser, even if they are on it.
+whitelist:
+  java-only: true
+
+# Keeps people from crashing the server, and the server from getting slow.
+lag:
+  # How many armor stands, minecarts, mobs, items and so on can be in one place:
+  # strict, normal, high or off. Normal is 30 armor stands and 20 minecarts per chunk.
+  limits: normal
+  # Pause pistons, redstone and dispensers in a chunk for 30 seconds when they slow the server down.
+  stop-machines: true
+  # Everybody sees a bit less far while the server can't keep up.
+  smart-distance: true
+  # The most Fight Bots at the same time, in all worlds together. 0 is no limit.
+  # This also changes max-bots in Fight Bot's own settings.
+  fight-bots: 100
 
 tab:
   # Show which world everybody is in on the player list (Tab).

@@ -109,8 +109,19 @@ final class WebPasswords implements Listener {
             event.call("setLoginPasswordRequired");
             return;
         }
+        if (hasWindows(event)) useOldMessages(channel(event));
         channel(event).attr(PASS).set(new Pass(known, null));
         event.call("setLoginAllowed");
+    }
+
+    /** The new versions can only read the old kind of message, so without this a banned player sees an empty reason. */
+    private static void useOldMessages(Channel channel) {
+        try {
+            Object handshake = channel.pipeline().get(WebLogin.BROWSER);
+            handshake.getClass().getField("canSendV3Kick").setBoolean(handshake, false);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            // Then they just don't get to see the reason.
+        }
     }
 
     /** From the password screen of old versions. */

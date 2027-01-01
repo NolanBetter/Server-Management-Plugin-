@@ -279,7 +279,10 @@ public final class MenuSession {
         ui.text(3, 34, 24, "X (E)", Ui.WHITE);
         ui.clickable(28, 17, 34, 20, () -> plugin.menu().close(player));
 
-        float x = 320 - menu.tabs().size() * 34;
+        String subtitle = FontWidth.fit(menu.subtitle().apply(player), 110);
+        float width = Math.max(FontWidth.of(player.getName()), FontWidth.of(subtitle));
+        // In the middle, or more to the left if a long name needs the room.
+        float x = Math.min(320 - menu.tabs().size() * 34, 607 - width - 32 - menu.tabs().size() * 68);
         for (int i = 0; i < menu.tabs().size(); i++) {
             int tab = i;
             if (ui.hovering(x, 18, 64, 19)) ui.rectangle(1, x, 18, 64, 19, 0xFF6A6A6A);
@@ -289,8 +292,6 @@ public final class MenuSession {
             x += 68;
         }
 
-        String subtitle = FontWidth.fit(menu.subtitle().apply(player), 110);
-        float width = Math.max(FontWidth.of(player.getName()), FontWidth.of(subtitle));
         ui.text(3, 607 - width, 20, player.getName(), Ui.WHITE);
         ui.text(3, 607 - width, 30, subtitle, Ui.GOOD);
         ui.head(3, 607 - width - 24, 19, 18, player.getUniqueId(), player.getName());

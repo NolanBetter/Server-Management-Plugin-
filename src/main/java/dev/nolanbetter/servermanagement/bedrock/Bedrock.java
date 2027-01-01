@@ -30,7 +30,12 @@ public final class Bedrock {
         return floodgate.isFloodgatePlayer(player);
     }
 
-    /** What Floodgate puts in front of Bedrock names, such as "Bedrock-". */
+    /** Also works before they are in the game. */
+    public boolean isAccount(UUID player) {
+        return floodgate.isFloodgateId(player) || floodgate.isFloodgatePlayer(player);
+    }
+
+    /** What Floodgate puts in front of Bedrock names, such as "Bed-". */
     public String prefix() {
         return floodgate.getPlayerPrefix();
     }

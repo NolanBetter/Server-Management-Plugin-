@@ -37,7 +37,7 @@ public enum Feature {
         null),
     SERVER("server", "Server Control", "/stop, /reload, /whitelist and game rules of the main worlds", "items", "item/redstone",
         Set.of("stop", "restart", "reload", "rl", "whitelist", "save-off", "setidletimeout", "datapack", "sudo",
-            "plugman", "plugmanx", "plugin-manager", "spigot", "paper", "debug", "perf", "jfr", "tick"),
+            "plugman", "plugmanx", "plugin-manager", "spigot", "paper", "debug", "perf", "jfr", "tick", "forceload"),
         null);
 
     public final String id;

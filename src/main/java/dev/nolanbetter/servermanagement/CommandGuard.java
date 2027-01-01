@@ -23,6 +23,9 @@ import org.bukkit.event.server.ServerCommandEvent;
 
 /** Stops commands typed by players and commands run by command blocks. */
 final class CommandGuard implements Listener {
+    /** Every particle is drawn by the game of everybody nearby, and with enough of them that freezes. */
+    private static final int MOST_PARTICLES = 5000;
+
     private final ServerManagement plugin;
     private final Rules rules;
     private final CommandScanner scanner;
@@ -79,9 +82,14 @@ final class CommandGuard implements Listener {
         Feature blocked = scanner.findBlocked(event.getMessage(), feature -> rules.allowed(player, feature)
             // Attributes go back to normal when somebody leaves, so in their own world they can play with them.
             || feature == Feature.ATTRIBUTES && here.isFriendWorld() && plugin.worlds().mayCheat(player, here));
-        if (blocked == null) return;
-        event.setCancelled(true);
-        plugin.deny(player, blocked, "tried " + event.getMessage());
+        if (blocked != null) {
+            event.setCancelled(true);
+            plugin.deny(player, blocked, "tried " + event.getMessage());
+        } else if (CommandScanner.particles(event.getMessage()) > MOST_PARTICLES && !rules.isOwner(player.getUniqueId())) {
+            event.setCancelled(true);
+            player.sendActionBar(Text.bad("That many particles would freeze everybody's game"));
+            plugin.denyLag("particles:" + player.getUniqueId(), player.getName(), "tried " + event.getMessage());
+        }
     }
 
     /** Runs last: whatever is still allowed here is about to happen, so an op change it makes is a real one. */

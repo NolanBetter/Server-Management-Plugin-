@@ -59,6 +59,15 @@ public final class CommandScanner {
         return labels;
     }
 
+    /** How many particles a command makes at once, or 0. The number comes last, or right before "force" or "normal". */
+    public static long particles(String commandLine) {
+        if (labels(commandLine).stream().noneMatch(label -> plainName(label).equals("particle"))) return 0;
+        List<String> words = List.of(commandLine.strip().toLowerCase(Locale.ROOT).split("\\s+"));
+        int end = Math.max(words.lastIndexOf("force"), words.lastIndexOf("normal"));
+        String count = end > 0 ? words.get(end - 1) : words.getLast();
+        return count.matches("\\d{1,18}") ? Long.parseLong(count) : 0;
+    }
+
     /** Whether the command itself, whatever its arguments, is behind a rule the player doesn't pass. */
     public boolean isHidden(String label, Predicate<Feature> allowed) {
         Set<String> names = names(label.toLowerCase(Locale.ROOT));

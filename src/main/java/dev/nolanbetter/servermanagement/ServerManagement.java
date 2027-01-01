@@ -1,6 +1,7 @@
 package dev.nolanbetter.servermanagement;
 
 import dev.nolanbetter.servermanagement.bedrock.Bedrock;
+import dev.nolanbetter.servermanagement.lag.LagService;
 import dev.nolanbetter.servermanagement.menu.MenuManager;
 import dev.nolanbetter.servermanagement.web.WebLogin;
 import dev.nolanbetter.servermanagement.world.Powers;
@@ -39,6 +40,8 @@ public final class ServerManagement extends JavaPlugin implements Listener {
     private MenuManager menu;
     private WorldService worlds;
     private Powers powers;
+    private LagService lag;
+    private WhitelistGuard whitelist;
     private int trustedTick = -1;
     private @Nullable Bedrock bedrock;
     private @Nullable WebLogin web;
@@ -58,6 +61,8 @@ public final class ServerManagement extends JavaPlugin implements Listener {
         updater = new Updater(this, getFile());
         restarter = new Restarter(this);
         menu = new MenuManager(this);
+        lag = new LagService(this);
+        whitelist = new WhitelistGuard(this);
 
         var plugins = getServer().getPluginManager();
         plugins.registerEvents(this, this);
@@ -71,6 +76,7 @@ public final class ServerManagement extends JavaPlugin implements Listener {
         plugins.registerEvents(itemGuard, this);
         plugins.registerEvents(menu, this);
         plugins.registerEvents(restarter, this);
+        plugins.registerEvents(whitelist, this);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, event -> {
             new ManagementCommand(this).register(event.registrar());
             new MenuCommands(this).register(event.registrar());
@@ -78,6 +84,7 @@ public final class ServerManagement extends JavaPlugin implements Listener {
 
         worlds.start();
         presence.start();
+        lag.start();
         opGuard.start();
         itemGuard.start();
         updater.start();
@@ -161,6 +168,14 @@ public final class ServerManagement extends JavaPlugin implements Listener {
         return worlds;
     }
 
+    public LagService lag() {
+        return lag;
+    }
+
+    public WhitelistGuard whitelist() {
+        return whitelist;
+    }
+
     public MenuManager menu() {
         return menu;
     }
@@ -191,6 +206,7 @@ public final class ServerManagement extends JavaPlugin implements Listener {
         rules.load();
         for (Player player : Bukkit.getOnlinePlayers()) rules.linkOwner(player);
         rulesChanged();
+        lag.apply();
     }
 
     /** What the owner wrote for the home page, possibly on several lines. */
@@ -230,6 +246,15 @@ public final class ServerManagement extends JavaPlugin implements Listener {
 
     void denyMachine(Feature feature, String key, String what) {
         report(key + feature.id, MACHINE_ALERT_COOLDOWN, "Server", what);
+    }
+
+    /** Something that would have slowed the server down. */
+    public void denyLag(String key, String what) {
+        report(key, MACHINE_ALERT_COOLDOWN, "Server", what);
+    }
+
+    public void denyLag(String key, String who, String what) {
+        report(key, ALERT_COOLDOWN, who, what);
     }
 
     private void report(String key, long cooldown, String who, String what) {

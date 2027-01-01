@@ -3,6 +3,7 @@ package dev.nolanbetter.servermanagement.web;
 import dev.nolanbetter.servermanagement.PlayerService.Outcome;
 import dev.nolanbetter.servermanagement.PlayerService.Person;
 import dev.nolanbetter.servermanagement.ServerManagement;
+import dev.nolanbetter.servermanagement.WhitelistGuard;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
@@ -33,7 +34,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class WebLogin implements Listener {
     /** EaglerXServer puts this in a connection only after it turned out to be a browser. */
-    private static final String BROWSER = "eagler-handshake";
+    static final String BROWSER = "eagler-handshake";
     /** Floodgate looks for Bedrock players here, and fails on a browser connection. */
     private static final String BEDROCK = "floodgate_data_handler";
     private static final String OURS = "servermanagement_web";
@@ -100,6 +101,7 @@ public final class WebLogin implements Listener {
     /** Why somebody with this name can't join, or null if they can. */
     @Nullable String whyNot(String name) {
         if (!isOn()) return OFF;
+        if (plugin.whitelist().isClosed() && !plugin.rules().isOwner(WebNames.id(nameFor(name)))) return WhitelistGuard.JAVA_ONLY;
         return WebNames.isFine(name) ? null : "Pick a name of 3 to 16 letters, numbers or _ first.";
     }
 

@@ -235,7 +235,8 @@ public final class PlayerService {
 
     public Outcome setWhitelistOn(boolean on, String by) {
         Bukkit.setWhitelist(on);
-        return done(by, "turned the whitelist " + (on ? "on" : "off"), "The whitelist is " + (on ? "on" : "off") + ".");
+        return done(by, "turned the whitelist " + (on ? "on" : "off"), "The whitelist is " + (on ? "on" : "off") + "."
+            + (on && plugin.whitelist().isJavaOnly() ? " Only Java players on it can join." : ""));
     }
 
     private Outcome done(String by, String logged, String message) {

@@ -83,4 +83,13 @@ class CommandScannerTest {
             CommandScanner.labels("/execute as @a run execute at @s run return run kill @s"));
         assertEquals(java.util.List.of("minecraft:give"), CommandScanner.labels("/minecraft:give Bob run"));
     }
+
+    @Test
+    void countsParticles() {
+        assertEquals(0, CommandScanner.particles("/give Bob stone 20000"));
+        assertEquals(50, CommandScanner.particles("/particle flame ~ ~ ~ 1 1 1 0 50"));
+        assertEquals(900000, CommandScanner.particles("/minecraft:particle dust{color:[1.0, 0, 0],scale:2} ~ ~ ~ 1 1 1 0 900000 force @a"));
+        assertEquals(20000, CommandScanner.particles("/execute as @a at @s run particle flame ~ ~ ~ 1 1 1 0 20000 normal"));
+        assertEquals(0, CommandScanner.particles("/particle flame"));
+    }
 }

@@ -55,15 +55,22 @@ final class PlayersPage implements Page {
         boolean on = Bukkit.hasWhitelist();
         ui.button(48, 98, 116, 17, on ? "Whitelist: ON" : "Whitelist: OFF", on ? Ui.GOOD : Ui.WHITE, false,
             () -> session.toast(players.setWhitelistOn(!on, by)));
-        ui.rectangle(3, 42, 123, 126, 1, Ui.LINE);
-        ui.text(4, 48, 131, "Add by name", Ui.DIM);
-        ui.button(48, 144, 116, 17, "Whitelist...", () -> Pages.askForPlayer(session, "Add to the whitelist",
+        boolean javaOnly = session.plugin.whitelist().isJavaOnly();
+        ui.button(48, 119, 116, 17, "Java Only: " + (javaOnly ? "ON" : "OFF"), javaOnly ? Ui.GOOD : Ui.WHITE, false, () -> {
+            session.plugin.whitelist().setJavaOnly(!javaOnly, by);
+            session.redraw();
+        });
+        ui.text(4, 48, 141, 0.75f, Align.LEFT, "With the whitelist on, no", Ui.DIM);
+        ui.text(4, 48, 150, 0.75f, Align.LEFT, "browser or Bedrock players.", Ui.DIM);
+        ui.rectangle(3, 42, 163, 126, 1, Ui.LINE);
+        ui.text(4, 48, 171, "Add by name", Ui.DIM);
+        ui.button(48, 184, 116, 17, "Whitelist...", () -> Pages.askForPlayer(session, "Add to the whitelist",
             person -> act(session, Tab.WHITELIST, person, players.setWhitelisted(person, true, by))));
-        ui.button(48, 165, 116, 17, "Give OP...", () -> Pages.askForPlayer(session, "Give op to",
+        ui.button(48, 205, 116, 17, "Give OP...", () -> Pages.askForPlayer(session, "Give op to",
             person -> act(session, Tab.OP, person, players.setOp(person, true, by))));
-        ui.button(48, 186, 116, 17, "Ban...", () -> Pages.askForPlayer(session, "Ban a player",
+        ui.button(48, 226, 116, 17, "Ban...", () -> Pages.askForPlayer(session, "Ban a player",
             person -> askBan(session, person)));
-        ui.button(48, 207, 116, 17, "Look Up...", () -> Pages.askForPlayer(session, "Look up a player", this::select));
+        ui.button(48, 247, 116, 17, "Look Up...", () -> Pages.askForPlayer(session, "Look up a player", this::select));
     }
 
     private void act(MenuSession session, Tab show, Person person, Outcome outcome) {
