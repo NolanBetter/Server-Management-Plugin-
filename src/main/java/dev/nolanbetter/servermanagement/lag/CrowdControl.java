@@ -3,6 +3,7 @@ package dev.nolanbetter.servermanagement.lag;
 import dev.nolanbetter.servermanagement.ServerManagement;
 import dev.nolanbetter.servermanagement.Text;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -48,8 +49,8 @@ final class CrowdControl implements Listener {
     /** A chunk with a lot of one kind, for the list in the menu. */
     record Pile(World world, int chunkX, int chunkZ, Crowd kind, int count) {}
 
-    /** These may go over their limit for a moment, because the oldest ones are only cleared every few seconds. */
-    private static final int ROOM_BETWEEN_COUNTS = 4;
+    /** The ones that make room may go a bit over their limit, so they aren't cleared for every single arrow. */
+    private static final double SLACK = 1.25;
 
     /** Pets, villagers and things with a name are the last to go, and otherwise the newest go first. */
     private static final Comparator<Entity> LEAST_MISSED = Comparator.comparing(CrowdControl::isPrecious).thenComparing(Entity::getTicksLived);
@@ -80,10 +81,12 @@ final class CrowdControl implements Listener {
     private void add(Entity entity, Location at, Cancellable event) {
         Crowd kind = Crowd.of(entity);
         if (kind == null) return;
-        if (isFull(kind, at)) {
+        if (isFull(kind, at) && kind.makesRoom()) {
+            makeRoom(kind, at);
+        } else if (isFull(kind, at)) {
             event.setCancelled(true);
             // Animals and monsters run into their limit by themselves, so that is nothing to worry the owner with.
-            if (kind != Crowd.MOBS && !kind.makesRoom()) plugin.denyLag("full:" + kind + at.getWorld().getName() + at.getChunk().getChunkKey(),
+            if (kind != Crowd.MOBS) plugin.denyLag("full:" + kind + at.getWorld().getName() + at.getChunk().getChunkKey(),
                 "Too many " + kind.title + " at " + lag.where(at) + ", so no more can be added");
             return;
         }
@@ -95,10 +98,31 @@ final class CrowdControl implements Listener {
     private boolean isFull(Crowd kind, Location at) {
         Limits limits = lag.limits();
         if (limits == Limits.OFF) return false;
-        int room = kind.makesRoom() ? ROOM_BETWEEN_COUNTS : 1;
+        double room = kind.makesRoom() ? SLACK : 1;
         Tally tally = tally(at.getWorld());
         int[] chunk = tally.chunks.get(Chunk.getChunkKey(at));
         return tally.world[kind.ordinal()] >= limits.perWorld(kind) * room || chunk != null && chunk[kind.ordinal()] >= limits.perChunk(kind) * room;
+    }
+
+    /** A machine can shoot hundreds of snowballs a second, so this can't wait until they are counted again. */
+    private void makeRoom(Crowd kind, Location at) {
+        World world = at.getWorld();
+        Limits limits = lag.limits();
+        long key = Chunk.getChunkKey(at);
+        Tally tally = tally(world);
+        int[] chunk = tally.chunk(key);
+        int i = kind.ordinal();
+        if (chunk[i] >= limits.perChunk(kind) * SLACK) {
+            List<Entity> pile = Arrays.stream(at.getChunk().getEntities()).filter(entity -> Crowd.of(entity) == kind).toList();
+            thin(kind, limits.perChunk(kind), pile, world);
+            int left = Math.min(pile.size(), limits.perChunk(kind));
+            tally.world[i] -= chunk[i] - left;
+            chunk[i] = left;
+        }
+        if (tally.world[i] >= limits.perWorld(kind) * SLACK) {
+            thin(kind, limits.perWorld(kind), world.getEntities().stream().filter(entity -> Crowd.of(entity) == kind).toList(), world);
+            tallies.put(world.getUID(), count(world.getEntities()));
+        }
     }
 
     private Tally tally(World world) {
