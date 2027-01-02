@@ -22,8 +22,8 @@ final class LagPage implements Page {
     @Override
     public void draw(Ui ui, MenuSession session) {
         ui.panel(36, 50, 568, 236);
-        ui.rectangle(3, 227, 64, 1, 208, Ui.LINE);
-        ui.rectangle(3, 412, 64, 1, 208, Ui.LINE);
+        ui.rectangle(3, 227, 64, 1, 214, Ui.LINE);
+        ui.rectangle(3, 412, 64, 1, 214, Ui.LINE);
         LagService lag = session.plugin.lag();
         drawNow(ui, lag, 48);
         drawErrors(ui, session.plugin.errors(), 48);
@@ -111,5 +111,9 @@ final class LagPage implements Page {
         Controls.slider(ui, session, x, 216, "Most Fight Bots: " + (bots == 0 ? "No Limit" : bots), bots == 0 ? MOST_BOTS + BOT_STEP : bots, BOT_STEP, MOST_BOTS + BOT_STEP, BOT_STEP,
             most -> session.toast(lag.setMostBots(most > MOST_BOTS ? 0 : most, by)));
         ui.text(4, x, 237, 0.75f, Align.LEFT, "All of them together.", Ui.DIM);
+        Boolean comeBack = lag.botsComeBack();
+        if (comeBack == null) return;
+        Controls.toggle(ui, x, 248, "Bots Come Back", comeBack, on -> session.toast(lag.setBotsComeBack(on, by)));
+        ui.text(4, x, 269, 0.75f, Align.LEFT, "After a restart of the server.", Ui.DIM);
     }
 }

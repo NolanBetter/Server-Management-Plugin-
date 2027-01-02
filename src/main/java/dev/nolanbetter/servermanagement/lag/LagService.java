@@ -32,11 +32,14 @@ public final class LagService implements Listener {
     private final CrowdControl crowds;
     private final MachineBrake machines;
     private final Pace pace = new Pace();
+    private final StatusFile status;
+    private @Nullable Boolean botsComeBack;
 
     public LagService(ServerManagement plugin) {
         this.plugin = plugin;
         crowds = new CrowdControl(plugin, this);
         machines = new MachineBrake(plugin, this);
+        status = new StatusFile(plugin, this);
     }
 
     public void start() {
@@ -47,12 +50,14 @@ public final class LagService implements Listener {
         scheduler.runTaskTimer(plugin, this::checkPace, CHECK_EVERY, CHECK_EVERY);
         scheduler.runTask(plugin, this::apply); // once Fight Bot is there too
         scheduler.runTaskTimer(plugin, this::keepBotLimit, 60 * SECOND, 60 * SECOND);
+        scheduler.runTaskTimer(plugin, status::save, 30 * SECOND, 60 * SECOND);
     }
 
     /** Puts the settings that belong to the worlds and to Fight Bot in place. */
     public void apply() {
         Bukkit.getWorlds().forEach(this::applyDistance);
         limitBots();
+        botsComeBack = readComeBack();
     }
 
     // ---- how it is going ----
@@ -148,21 +153,52 @@ public final class LagService implements Listener {
     }
 
     /** Returns the limit from before, or null if there is none to change. */
-    private @Nullable Integer limitBots() {
+    private @Nullable String limitBots() {
         Plugin bots = FightBots.plugin();
         if (bots == null) return null;
         try {
-            return FightBots.limit(bots, mostBots());
+            return FightBots.set(bots, FightBots.Setting.MOST, String.valueOf(mostBots()));
         } catch (IOException e) {
             plugin.getLogger().log(Level.WARNING, "Could not change the limit of Fight Bot", e);
             return null;
         }
     }
 
+    /** Whether the bots come back after a restart. Null if Fight Bot isn't here or can't do that. */
+    public @Nullable Boolean botsComeBack() {
+        return botsComeBack;
+    }
+
+    public Outcome setBotsComeBack(boolean on, String by) {
+        Plugin bots = FightBots.plugin();
+        if (bots == null) return new Outcome(false, "Fight Bot isn't on this server.");
+        try {
+            if (FightBots.set(bots, FightBots.Setting.COME_BACK, String.valueOf(on)) == null) return new Outcome(false, "This version of Fight Bot can't change that.");
+        } catch (IOException e) {
+            plugin.getLogger().log(Level.WARNING, "Could not change the settings of Fight Bot", e);
+            return new Outcome(false, "Could not change the settings of Fight Bot.");
+        }
+        botsComeBack = on;
+        plugin.activity().add(by, "made Fight Bots " + (on ? "come back" : "stay away") + " after a restart", false);
+        return new Outcome(true, on ? "Fight Bots come back after a restart." : "Fight Bots don't come back after a restart.");
+    }
+
+    private @Nullable Boolean readComeBack() {
+        Plugin bots = FightBots.plugin();
+        if (bots == null) return null;
+        try {
+            String value = FightBots.get(bots, FightBots.Setting.COME_BACK);
+            return value == null ? null : Boolean.valueOf(value);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     /** Everybody who may use Fight Bot can also change its settings. */
     private void keepBotLimit() {
-        Integer before = limitBots();
-        if (before != null && before != mostBots()) plugin.denyLag("bot limit", "Somebody changed the most Fight Bots to " + before
+        botsComeBack = readComeBack();
+        String before = limitBots();
+        if (before != null && !before.equals(String.valueOf(mostBots()))) plugin.denyLag("bot limit", "Somebody changed the most Fight Bots to " + before
             + ". It is " + mostBots() + " again. You can change it on the Lag page or with /sm lag bots");
     }
 

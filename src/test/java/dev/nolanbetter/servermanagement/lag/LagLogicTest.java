@@ -51,9 +51,12 @@ class LagLogicTest {
     }
 
     @Test
-    void findsOnlyTheLimitForAllFightBots() {
-        assertEquals(7, FightBots.find(List.of("restart:", "  max-bots: 100 # come back", "performance:", "  # max-bots: 5", "  max-visible-bots: 0", "",
-            "# a comment", "  max-bots: 0", "cannon:", "  max-bots: 20")));
-        assertEquals(-1, FightBots.find(List.of("performance:", "  max-visible-bots: 0", "cannon:", "  max-bots: 20")));
+    void findsTheRightLineOfFightBot() {
+        List<String> config = List.of("restart:", "  keep-bots: true # false: starts with no bots", "  max-bots: 100 # come back", "performance:", "  # max-bots: 5",
+            "  max-visible-bots: 0", "", "# a comment", "  max-bots: 0", "cannon:", "  max-bots: 20", "  keep-bots: true");
+        assertEquals(8, FightBots.Setting.MOST.find(config));
+        assertEquals(1, FightBots.Setting.COME_BACK.find(config));
+        assertEquals(-1, FightBots.Setting.MOST.find(List.of("performance:", "  max-visible-bots: 0", "cannon:", "  max-bots: 20")));
+        assertEquals(-1, FightBots.Setting.COME_BACK.find(List.of("cannon:", "  keep-bots: true")));
     }
 }

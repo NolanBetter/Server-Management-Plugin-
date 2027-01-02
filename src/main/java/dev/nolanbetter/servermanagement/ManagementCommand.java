@@ -291,6 +291,7 @@ final class ManagementCommand {
             {"sm lag machines|smartdistance on|off", "pause lag machines, see less far while it lags"},
             {"sm lag worlds <chunks>", "how far you can see in friends' worlds"},
             {"sm lag bots <number>", "the most Fight Bots, 0 is no limit"},
+            {"sm lag botscomeback on|off", "if Fight Bots come back after a restart"},
             {"sm world list", "every world and who made it"},
             {"sm world access <world> everyone|invited|nobody", "who can join"},
             {"sm world give <world> <player>", "change who manages it"},

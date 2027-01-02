@@ -11,11 +11,34 @@ import org.bukkit.Bukkit;
 import org.bukkit.plugin.Plugin;
 import org.jspecify.annotations.Nullable;
 
-/** The limit on how many Fight Bots there can be. Fight Bot keeps to it by itself, but it has to be in its own settings. */
+/** Changes settings in the config.yml of Fight Bot, one line at a time, so everything else in it stays as it is. */
 final class FightBots {
-    /** The same word is used in several parts of that file, and this is the part that counts for every bot. */
-    private static final String PART = "performance:";
-    private static final Pattern LIMIT = Pattern.compile("(  max-bots:\\s*)(\\d{1,9})(.*)");
+    /** A setting. The same key is used in several parts of that file, so the part matters. */
+    enum Setting {
+        /** How many bots there can be, where 0 is no limit. */
+        MOST("performance", "max-bots"),
+        /** Whether they come back after a restart. */
+        COME_BACK("restart", "keep-bots");
+
+        private final String part;
+        private final Pattern line;
+
+        Setting(String part, String key) {
+            this.part = part + ":";
+            line = Pattern.compile("(  " + key + ":\\s*)([\\w-]+)(.*)");
+        }
+
+        /** The line it is on, or -1. */
+        int find(List<String> lines) {
+            boolean inside = false;
+            for (int i = 0; i < lines.size(); i++) {
+                String text = lines.get(i);
+                if (!text.isBlank() && !text.startsWith(" ") && !text.startsWith("#")) inside = text.startsWith(part);
+                if (inside && line.matcher(text).matches()) return i;
+            }
+            return -1;
+        }
+    }
 
     private FightBots() {}
 
@@ -24,31 +47,32 @@ final class FightBots {
         return bots != null && bots.isEnabled() ? bots : null;
     }
 
-    /** Sets the limit and returns what it was before, or null if this version of Fight Bot doesn't have one. */
-    static @Nullable Integer limit(Plugin bots, int most) throws IOException {
-        Path file = bots.getDataFolder().toPath().resolve("config.yml");
-        List<String> lines = new ArrayList<>(Files.readAllLines(file));
-        int at = find(lines);
+    private static Path file(Plugin bots) {
+        return bots.getDataFolder().toPath().resolve("config.yml");
+    }
+
+    /** Null if this version of Fight Bot doesn't have the setting. */
+    static @Nullable String get(Plugin bots, Setting setting) throws IOException {
+        List<String> lines = Files.readAllLines(file(bots));
+        int at = setting.find(lines);
         if (at < 0) return null;
-        Matcher limit = LIMIT.matcher(lines.get(at));
-        if (!limit.matches()) return null;
-        int before = Integer.parseInt(limit.group(2));
-        if (before != most) {
-            lines.set(at, limit.group(1) + most + limit.group(3));
-            Files.write(file, lines);
+        Matcher line = setting.line.matcher(lines.get(at));
+        return line.matches() ? line.group(2) : null;
+    }
+
+    /** Returns what it was before, or null if this version of Fight Bot doesn't have the setting. */
+    static @Nullable String set(Plugin bots, Setting setting, String value) throws IOException {
+        List<String> lines = new ArrayList<>(Files.readAllLines(file(bots)));
+        int at = setting.find(lines);
+        if (at < 0) return null;
+        Matcher line = setting.line.matcher(lines.get(at));
+        if (!line.matches()) return null;
+        String before = line.group(2);
+        if (!before.equals(value)) {
+            lines.set(at, line.group(1) + value + line.group(3));
+            Files.write(file(bots), lines);
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "fightbot reload");
         }
         return before;
-    }
-
-    /** The line with the limit, or -1. */
-    static int find(List<String> lines) {
-        boolean inside = false;
-        for (int i = 0; i < lines.size(); i++) {
-            String line = lines.get(i);
-            if (!line.isBlank() && !line.startsWith(" ") && !line.startsWith("#")) inside = line.startsWith(PART);
-            if (inside && LIMIT.matcher(line).matches()) return i;
-        }
-        return -1;
     }
 }

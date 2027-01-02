@@ -50,6 +50,8 @@ final class LagCommand {
                 status(sender(context));
                 return Command.SINGLE_SUCCESS;
             })))
+            .then(literal("botscomeback").then(literal("on").executes(run(sender -> reply(sender, lag.setBotsComeBack(true, by(sender))))))
+                .then(literal("off").executes(run(sender -> reply(sender, lag.setBotsComeBack(false, by(sender)))))))
             .then(literal("bots").then(argument("most", IntegerArgumentType.integer(0, LagService.MOST_BOTS)).executes(context -> {
                 reply(sender(context), lag.setMostBots(IntegerArgumentType.getInteger(context, "most"), by(sender(context))));
                 return Command.SINGLE_SUCCESS;
@@ -82,7 +84,8 @@ final class LagCommand {
         for (String place : lag.fullest(8)) sender.sendMessage(Text.info("  " + place));
         sender.sendMessage(Text.info("Limits: " + lag.limits().title().toLowerCase(Locale.ROOT) + ", stop lag machines: " + onOff(lag.stopsMachines())
             + ", smart distance: " + onOff(lag.isSmart()) + ", friends' worlds: " + lag.friendWorldDistance() + " chunks"
-            + (lag.hasFightBot() ? ", most Fight Bots: " + (lag.mostBots() == 0 ? "no limit" : lag.mostBots()) : "")));
+            + (lag.hasFightBot() ? ", most Fight Bots: " + (lag.mostBots() == 0 ? "no limit" : lag.mostBots()) : "")
+            + (lag.botsComeBack() != null ? ", they come back after a restart: " + onOff(lag.botsComeBack()) : "")));
     }
 
     private static String onOff(boolean value) {

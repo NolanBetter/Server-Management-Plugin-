@@ -107,7 +107,7 @@ That is Normal. Strict is half of it, High is three times as much, and Off is no
 
 **Smart view distance.** When the server can't keep up, everybody sees less far, step by step. It goes back up when it is calm. Friends' worlds never show more than 12 chunks, which you can change.
 
-**Fight Bots.** There can be 100 at the same time. The plugin puts this number in Fight Bot's own settings, and puts it back if somebody changes it there.
+**Fight Bots.** There can be 100 at the same time. The plugin puts this number in Fight Bot's own settings, and puts it back if somebody changes it there. **Bots Come Back** decides if they are there again after a restart.
 
 You also see how busy the server is and where the most stuff is, and you can remove all armor stands, minecarts, items, mobs or bots with two clicks. That is better than `/kill @e`, which takes pets and villagers too.
 
@@ -118,6 +118,8 @@ You also see how busy the server is and where the most stuff is, and you can rem
 Errors of the whole server and all its plugins are saved in `plugins/ServerManagement/errors`, in a new file for every start and every day. The same error a hundred times is one entry with a count, and it says which plugin it came from and which command was typed right before. IP addresses are left out, so you can send the file to somebody who can help. Files older than 14 days are deleted.
 
 `sm errors` shows the newest ones, and the Lag page shows how many there are.
+
+How the server is doing is in `plugins/ServerManagement/status.txt`, written again every minute. It is for looking at the server from outside the game.
 
 ## The whitelist
 
@@ -178,6 +180,7 @@ sm lag machines on|off                        pause lag machines
 sm lag smartdistance on|off                   see less far while the server is slow
 sm lag worlds <chunks>                        how far you can see in friends' worlds
 sm lag bots <number>                          the most Fight Bots, 0 is no limit
+sm lag botscomeback on|off                    if Fight Bots come back after a restart
 sm world list                                 every world and who made it
 sm world access <world> everyone|invited|nobody
 sm world give <world> <player>                change who manages it
