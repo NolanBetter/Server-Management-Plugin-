@@ -1,6 +1,7 @@
 package dev.nolanbetter.servermanagement;
 
 import dev.nolanbetter.servermanagement.bedrock.Bedrock;
+import dev.nolanbetter.servermanagement.errors.ErrorLog;
 import dev.nolanbetter.servermanagement.lag.LagService;
 import dev.nolanbetter.servermanagement.menu.MenuManager;
 import dev.nolanbetter.servermanagement.web.WebLogin;
@@ -42,10 +43,17 @@ public final class ServerManagement extends JavaPlugin implements Listener {
     private Powers powers;
     private LagService lag;
     private WhitelistGuard whitelist;
+    private ErrorLog errors;
     private int trustedTick = -1;
     private @Nullable Bedrock bedrock;
     private @Nullable WebLogin web;
     private final Map<String, Long> lastAlerts = new HashMap<>();
+
+    @Override
+    public void onLoad() {
+        errors = new ErrorLog(this);
+        errors.listen();
+    }
 
     @Override
     public void onEnable() {
@@ -82,6 +90,7 @@ public final class ServerManagement extends JavaPlugin implements Listener {
             new MenuCommands(this).register(event.registrar());
         });
 
+        errors.start();
         worlds.start();
         presence.start();
         lag.start();
@@ -119,6 +128,7 @@ public final class ServerManagement extends JavaPlugin implements Listener {
         if (worlds != null) worlds.stop();
         if (updater != null) updater.stop();
         if (restarter != null) restarter.stop();
+        if (errors != null) errors.stop();
     }
 
     public Rules rules() {
@@ -170,6 +180,10 @@ public final class ServerManagement extends JavaPlugin implements Listener {
 
     public LagService lag() {
         return lag;
+    }
+
+    public ErrorLog errors() {
+        return errors;
     }
 
     public WhitelistGuard whitelist() {

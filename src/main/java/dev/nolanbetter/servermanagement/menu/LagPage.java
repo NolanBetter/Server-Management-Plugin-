@@ -1,6 +1,7 @@
 package dev.nolanbetter.servermanagement.menu;
 
 import dev.nolanbetter.servermanagement.PlayerService.Outcome;
+import dev.nolanbetter.servermanagement.errors.ErrorLog;
 import dev.nolanbetter.servermanagement.lag.Crowd;
 import dev.nolanbetter.servermanagement.lag.LagService;
 import dev.nolanbetter.servermanagement.menu.Canvas.Align;
@@ -12,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 
 /** How hard the server has to work, what to clean up, and the limits that keep it running. */
 final class LagPage implements Page {
-    private static final int PLACES = 9, MOST_BOTS = 500, BOT_STEP = 10;
+    private static final int PLACES = 7, MOST_BOTS = 500, BOT_STEP = 10;
     private static final double GOOD = 35, LIMIT = 50;
 
     /** Cleaning up can't be undone, so it needs a second click. */
@@ -25,6 +26,7 @@ final class LagPage implements Page {
         ui.rectangle(3, 412, 64, 1, 208, Ui.LINE);
         LagService lag = session.plugin.lag();
         drawNow(ui, lag, 48);
+        drawErrors(ui, session.plugin.errors(), 48);
         drawCleaning(ui, session, lag, 236);
         drawLimits(ui, session, lag, 421);
     }
@@ -40,6 +42,14 @@ final class LagPage implements Page {
         List<String> places = lag.fullest(PLACES);
         if (places.isEmpty()) ui.text(4, x, 134, 0.75f, Align.LEFT, "Nothing is piling up anywhere.", Ui.DIM);
         for (int i = 0; i < places.size(); i++) ui.text(4, x, 134 + i * 12, 0.75f, Align.LEFT, FontWidth.fit(places.get(i), 228), Ui.DIM);
+    }
+
+    private static void drawErrors(Ui ui, ErrorLog errors, float x) {
+        int total = errors.total();
+        ui.text(4, x, 232, "Errors Today", Ui.WHITE);
+        ui.text(4, x, 246, 0.75f, Align.LEFT, total == 0 ? "None." : total + " of " + errors.kinds() + (errors.kinds() == 1 ? " kind." : " kinds.")
+            + " Type /sm errors to see them.", total == 0 ? Ui.GOOD : Ui.DIM);
+        if (total > 0) ui.text(4, x, 256, 0.75f, Align.LEFT, "All saved in the errors folder.", Ui.DIM);
     }
 
     private void drawCleaning(Ui ui, MenuSession session, LagService lag, float x) {

@@ -113,6 +113,12 @@ You also see how busy the server is and where the most stuff is, and you can rem
 
 `/particle` with more than 5000 particles is blocked, because it freezes everybody's game.
 
+## Errors
+
+Errors of the whole server and all its plugins are saved in `plugins/ServerManagement/errors`, in a new file for every start and every day. The same error a hundred times is one entry with a count, and it says which plugin it came from and which command was typed right before. IP addresses are left out, so you can send the file to somebody who can help. Files older than 14 days are deleted.
+
+`sm errors` shows the newest ones, and the Lag page shows how many there are.
+
 ## The whitelist
 
 While the whitelist is on, only Java players on it can join. Bedrock and browser players are sent away, even if they are on it. Turn off **Java Only** under `/admin` > Players to let them in again.
@@ -183,6 +189,7 @@ sm web on|off                                 let people join from the browser
 sm web worlds on|off                          if those can make worlds
 sm web password <player>                      a new password for a browser player who forgot it
 sm news <text>                                shown on the home page, \n starts a new line
+sm errors                                     what went wrong on the server, and the file with all of it
 sm log [lines]                                what was blocked or changed
 sm update                                     get the newest version now
 sm reload                                     read config.yml again

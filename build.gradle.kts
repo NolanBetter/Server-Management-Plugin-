@@ -15,6 +15,7 @@ dependencies {
     // The oldest version this runs on. Building against it keeps the jar working on that one and on newer ones.
     compileOnly("io.papermc.paper:paper-api:26.2.build.135-stable")
     compileOnly("io.netty:netty-transport:4.2.15.Final") // part of the server already
+    compileOnly("org.apache.logging.log4j:log4j-core:2.26.0") // this too
     compileOnly("org.geysermc.floodgate:api:2.2.5-SNAPSHOT") { isTransitive = false }
     compileOnly("org.geysermc.cumulus:cumulus:1.1.2") { isTransitive = false }
     testImplementation("io.papermc.paper:paper-api:26.2.build.135-stable")

@@ -13,6 +13,7 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import dev.nolanbetter.servermanagement.PlayerService.Outcome;
 import dev.nolanbetter.servermanagement.PlayerService.Person;
 import dev.nolanbetter.servermanagement.Rules.Access;
+import dev.nolanbetter.servermanagement.errors.ErrorLog;
 import dev.nolanbetter.servermanagement.web.WebLogin;
 import dev.nolanbetter.servermanagement.world.Role;
 import dev.nolanbetter.servermanagement.world.WorldInfo;
@@ -159,6 +160,8 @@ final class ManagementCommand {
                     return Command.SINGLE_SUCCESS;
                 }))));
 
+        root.then(literal("errors").executes(run(this::listErrors)));
+
         root.then(literal("log").executes(run(sender -> log(sender, 10)))
             .then(argument("lines", IntegerArgumentType.integer(1, 100))
                 .executes(context -> {
@@ -300,6 +303,7 @@ final class ManagementCommand {
             {"sm web worlds on|off", "if those can make worlds"},
             {"sm web password <player>", "a new password for a browser player who forgot it"},
             {"sm log [lines]", "what was blocked or changed"},
+            {"sm errors", "what went wrong on the server, and the file with all of it"},
             {"sm update", "get the newest version now"},
             {"sm owner list|add|remove [name]", "console only"},
         };
@@ -361,6 +365,21 @@ final class ManagementCommand {
 
     private static String yesNo(boolean value) {
         return value ? "yes" : "no";
+    }
+
+    private void listErrors(CommandSender sender) {
+        ErrorLog errors = plugin.errors();
+        if (errors.total() == 0) {
+            sender.sendMessage(Text.good("No errors since the server started or since midnight."));
+            return;
+        }
+        for (ErrorLog.Line error : errors.newest(10).reversed()) {
+            sender.sendMessage(Text.info(Durations.format(Duration.between(error.last(), Instant.now())) + " ago  ")
+                .append(Text.bad(error.count() == 1 ? "once " : error.count() + " times "))
+                .append(Component.text(error.from() + ": " + error.message(), NamedTextColor.WHITE)));
+            if (!error.before().isEmpty()) sender.sendMessage(Text.info("    right before: " + error.before()));
+        }
+        sender.sendMessage(Text.info("Everything about them is in " + errors.path()));
     }
 
     private void log(CommandSender sender, int lines) {
